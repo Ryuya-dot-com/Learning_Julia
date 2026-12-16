@@ -95,8 +95,8 @@ describe("分布の推定と予測診断の学習契約", () => {
     expect(notebook).toContain("predictive_check = missing");
     expect(notebookChecker).toContain('"nb2-stats.jl" => 12');
     expect(roadmap).toContain("分布の推定と予測診断(公開中)");
-    expect(roadmap).toContain("分布を当てはめ、予測で反証する(公開中)");
-    expect(roadmap).toContain("拡充スプリント・P0〜P1完了");
+    expect(read("validation/maintenance-roadmap.html")).toContain("分布を当てはめ、予測で反証する(公開中)");
+    expect(read("validation/maintenance-roadmap.html")).toContain("拡充スプリント・P0〜P1完了");
     expect(readme).toContain("分布選択・推定・予測診断");
   });
 });

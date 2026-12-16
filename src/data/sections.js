@@ -11,6 +11,6 @@ export const SECTIONS = [
   { dir: "6-advanced",   title: "STEP 5 / 測定・依存構造・研究計画編",     sub: "尺度、混合モデル、検定力",               color: "#6D3E86", numbered: true,  notebook: "nb5-advanced.jl" },
   { dir: "intermediate",  title: "中級編 / 高速化・並列化・独自推定",       sub: "型安定性、並列RNG、最尤推定、順序・対数線形、予測ML",     color: "#1E7F74", numbered: false, mark: "中", notebook: "nb7-intermediate.jl" },
   { dir: "advanced-comp", title: "上級編 / 動的モデル・MCMC・計算統計",     sub: "微分方程式、DDM、状態空間、HMC、CA・MCA、SciML",         color: "#8C3B2B", numbered: false, mark: "上", notebook: "nb8-advanced-comp.jl" },
-  { dir: "bridge",        title: "R・Stan・Pythonとの連携",                sub: "外部エンジンと学習済み資産を再現可能につなぐ",             color: "#276DC3", numbered: false, mark: "橋", notebook: "nb6-r.jl" },
+  { dir: "bridge",        title: "R・Stan・Pythonとの連携",                sub: "他の言語とデータや計算結果を受け渡す",             color: "#276DC3", numbered: false, mark: "橋", notebook: "nb6-r.jl" },
   { dir: "extra",        title: "補講",                                   sub: "いつでも差しこめる",                      color: "#A79FB0", numbered: false, mark: "補" },
 ];

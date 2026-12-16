@@ -7,6 +7,7 @@ export default {
   pages: [
     {
       t: "処理をまとめて名前をつける",
+      rNote: "Rの `greet <- function(name) { ... }` に対応する書き方は `function greet(name)` です。最後を `end` で閉じます。呼び出し方は両方とも `greet(\"田中\")` です。",
       b: [
         "よく使う処理は関数(かんすう)としてまとめ、名前をつけて何度でも呼び出せます。`function` で始めて `end` で閉じます。",
       ],

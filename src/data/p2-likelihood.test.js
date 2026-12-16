@@ -647,7 +647,7 @@ describe("P2 尤度feasibilityの研究境界", () => {
   it("CI・research roadmap・依存cost記録を同期する", () => {
     const runner = read("scripts/run-numeric-checks.jl");
     const research = read(".github/workflows/p2-research.yml");
-    const roadmap = read("public/roadmap.html");
+    const roadmap = read("validation/maintenance-roadmap.html");
     expect(runner).toContain('"scripts/p2-likelihood-check.jl"');
     expect(runner).toContain('"scripts/p2-likelihood-stress-check.jl"');
     expect(runner).toContain('"scripts/p2-identification-profile-check.jl"');

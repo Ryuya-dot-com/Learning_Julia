@@ -94,6 +94,7 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
   it("目的別コース定義 (LEARNING_PATHS) と filterLessonsByPath が全実在レッスンと未クリア状態を正しく絞り込む", () => {
     expect(LEARNING_PATHS.map((p) => p.id)).toEqual([
       "all",
+      "r-first",
       "quickstart",
       "r-python-model",
       "sim-bayes-sciml",
@@ -105,7 +106,14 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
       expect(p.label.length).toBeGreaterThan(2);
       expect(p.desc.length).toBeGreaterThan(10);
       if (Array.isArray(p.lessonIds)) {
-        expect(p.lessonIds.length).toBeGreaterThanOrEqual(10);
+        if (p.id === "r-first") {
+          expect(p.lessonIds).toEqual([
+            "variables-calculation", "arrays", "local-environment", "broadcasting",
+            "dict-missing", "dataframes-introduction", "groupby-join",
+          ]);
+        } else {
+          expect(p.lessonIds.length).toBeGreaterThanOrEqual(10);
+        }
         expect(new Set(p.lessonIds).size).toBe(p.lessonIds.length);
         for (const id of p.lessonIds) {
           expect(byId.has(id), `${p.id} の lessonId=${id} が存在しない`).toBe(true);
@@ -137,6 +145,18 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
     expect(filterRosetta(ROSETTA_ITEMS, "可視化・機械学習・微分方程式", "solve_ivp").map((x) => x.id)).toEqual([
       "scipy-ode-sciml",
     ]);
+  });
+
+  it("コースURLは実在する固定コースだけを選択し、R比較を全7レッスンで読める", () => {
+    const course = LEARNING_PATHS.find((path) => path.id === "r-first");
+    const route = { name: "home", pathId: course.id };
+    const parse = (hash) => parseHashRoute(hash, FULL_LESSONS, LEARNING_PATHS);
+    expect(parse(formatHashRoute(route))).toEqual(route);
+    expect(parse("#course/incomplete")).toEqual({ name: "home" });
+    expect(parse("#course/unknown")).toEqual({ name: "home" });
+    for (const lesson of filterLessonsByPath(FULL_LESSONS, course)) {
+      expect(lesson.pages.some((page) => page.rNote), lesson.id).toBe(true);
+    }
   });
 
   it("#why-julia / #toolkit / #toolkit/recipes のハッシュルートが相互変換できる", () => {

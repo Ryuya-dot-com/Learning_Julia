@@ -171,7 +171,7 @@ git check-ignore -v data/raw/dummy-private.csv`,
       lang: "ターミナル",
       download: {
         path: "templates/reproducible-study-template.tar",
-        label: "公開境界つき研究project templateをdownload (.tar)",
+        label: "公開用と非公開のデータを分けた研究用テンプレートを保存 (.tar)",
       },
       a: [
         "`git check-ignore -v` は対象ファイルが未作成でも規則の一致を確認できますが、実際に空の `data/raw/dummy-private.csv` を置いて `git status --short` に現れないことまで確かめるとより確実です。実行経路の組み立ては補講『再現可能な研究プロジェクト』、履歴と公開境界の管理はこの補講で対になっています。",

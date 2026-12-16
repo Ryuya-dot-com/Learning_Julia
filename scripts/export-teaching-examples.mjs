@@ -12,6 +12,8 @@ for (const { filename, code } of STARTER_RECIPES) {
 
 // 同じ章の先行ページで定義した変数・関数も含めて実行する。
 const chapters = [
+  ["l14", "dataframes-introduction", [2, 3, 4]],
+  ["l15", "groupby-join", [2, 3, 5]],
   ["m03", "custom-likelihood-optimization", [2, 3, 4, 5]],
   ["m05", "ordinal-multinomial-mle", [1, 2, 3, 4, 5]],
   ["a05", "hierarchical-ordinal-choice", [1, 2, 3, 4]],

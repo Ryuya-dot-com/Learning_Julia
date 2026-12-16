@@ -6,13 +6,17 @@ import { isCopyableCode, hasReplPrompt, extractCopyableCode, copyTextToClipboard
 
 /* ---------------- 小さな部品 ---------------- */
 
-// 本文中の `code` をインラインコード表示にする
+// コード内の ** はそのまま表示し、強調した文章の中でもコードを区別する。
 function T({ children }) {
-  const parts = String(children).split("`");
+  const parts = String(children).split(/(`[^`]*`|\*\*.+?\*\*)/g);
   return (
     <>
       {parts.map((p, i) =>
-        i % 2 === 1 ? (
+        i % 2 === 0 ? (
+          <span key={i}>{p}</span>
+        ) : p.startsWith("**") ? (
+          <strong key={i}><T>{p.slice(2, -2)}</T></strong>
+        ) : (
           <code
             key={i}
             className="rounded px-1.5 py-0.5"
@@ -24,10 +28,8 @@ function T({ children }) {
               margin: "0 1px",
             }}
           >
-            {p}
+            {p.slice(1, -1)}
           </code>
-        ) : (
-          <span key={i}>{p}</span>
         )
       )}
     </>

@@ -61,7 +61,7 @@ describe("P0〜P1の横断実行契約", () => {
   it("本編の公開検査とロードマップのNOW gateへ接続する", () => {
     const runner = read("scripts/run-numeric-checks.jl");
     const deploy = read(".github/workflows/deploy.yml");
-    const roadmap = read("public/roadmap.html");
+    const roadmap = read("validation/maintenance-roadmap.html");
     expect(runner).toContain('"scripts/p0-p1-pipeline-check.jl"');
     expect(deploy).toContain("scripts/run-numeric-checks.jl --public");
     expect(roadmap).toContain("P0_P1_PIPELINE_CHECK_PASS");

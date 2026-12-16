@@ -354,11 +354,11 @@ test("ロードマップとNotebook配布リンクがPagesのbase pathで到達�
   await page.goto("./");
 
   await page.getByRole("button", { name: /R・Stanへ渡すデータの契約/ }).click();
-  await expect(page.getByRole("heading", { level: 2, name: "連携の第一歩は、packageを入れることではない" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "RとJuliaで同じ表を読むために" })).toBeVisible();
   for (let i = 0; i < 11; i += 1) {
     await page.getByRole("button", { name: "次へ →" }).click();
   }
-  await expect(page.getByRole("link", { name: "R・Stan bridge入り研究projectをdownload (.tar)" })).toHaveAttribute(
+  await expect(page.getByRole("link", { name: "R・Stan連携用の研究テンプレートを保存 (.tar)" })).toHaveAttribute(
     "href",
     "/Learning_Julia/templates/reproducible-study-template.tar"
   );
@@ -424,26 +424,79 @@ test("ロードマップとNotebook配布リンクがPagesのbase pathで到達�
   await page.getByRole("link", { name: "この先の学習ロードマップを見る" }).click();
   await expect(page).toHaveURL(/\/Learning_Julia\/roadmap\.html$/);
   await expect(page.getByRole("heading", { level: 1, name: "学習ロードマップ" })).toBeVisible();
-  const nextExpansion = page.locator("#next-expansion");
-  await expect(nextExpansion.getByText("拡充スプリント・P0〜P1完了")).toBeVisible();
-  await expect(nextExpansion.locator('[data-roadmap-status="published"]')).toHaveCount(4);
-  await expect(nextExpansion.locator('[data-roadmap-status="planned"]')).toHaveCount(0);
-  await expect(nextExpansion.getByRole("heading", { name: "共通の公開ゲート" })).toBeVisible();
-  const strategy = page.locator("#strategic-horizons");
-  await expect(strategy.getByText("長期運用ロードマップ・判断規準")).toBeVisible();
-  for (const horizon of ["now", "next", "later", "hold"]) {
-    await expect(strategy.locator(`[data-strategy-horizon="${horizon}"]`)).toHaveCount(1);
-  }
-  await expect(strategy.locator('[data-strategy-status="research"]')).toHaveCount(1);
-  await expect(strategy.getByRole("heading", { name: "観測過程を尤度へ入れる検証トラック(研究中・参加者previewのみ公開)" })).toBeVisible();
-  await expect(strategy.getByText("P2_LIKELIHOOD_STRESS_CHECK_PASS", { exact: true })).toBeVisible();
-  await expect(strategy.getByText("P2_IDENTIFICATION_PROFILE_CHECK_PASS", { exact: true })).toBeVisible();
-  await expect(strategy.getByText("P2_SELECTION_COUNT_UI_PREVIEW_PASS", { exact: true })).toBeVisible();
-  await expect(strategy.getByText("P2_SELECTION_COUNT_REPORT_IO_CHECK_PASS", { exact: true })).toBeVisible();
-  await expect(strategy.getByText("P2_SELECTION_COUNT_API_BOUNDARY_CHECK_PASS", { exact: true })).toBeVisible();
-  await expect(strategy.getByRole("heading", { name: "候補を公開教材へ昇格させる5つの問い" })).toBeVisible();
+  await expect(page.locator("#next-expansion, #strategic-horizons")).toHaveCount(0);
+  await expect(page.locator("body")).not.toContainText("CHECK_PASS");
+  const starts = page.getByRole("navigation", { name: "学び始める場所" });
+  await expect(starts.getByRole("link", { name: /Rを使ったことがある/ })).toHaveAttribute("href", "./#course/r-first");
   await page.getByRole("link", { name: "← アプリにもどる" }).first().click();
   await expect(page.getByRole("heading", { level: 1, name: "はじめてのJulia" })).toBeVisible();
+});
+
+test("R経験者はロードマップから書き方を比べ、2つのCSVを使って集計できる", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 720 });
+  await page.goto("./roadmap.html");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  await page.getByRole("link", { name: /Rを使ったことがある/ }).click();
+  await expect(page).toHaveURL(/#course\/r-first$/);
+  const main = page.getByRole("main");
+  await expect(main.getByText("0 / 22 問", { exact: true })).toBeVisible();
+  const course = main.getByRole("button", { name: "Rから始めるJulia (7)" });
+  await expect(course).toHaveAttribute("aria-pressed", "true");
+  await main.getByRole("button", { name: "コースをはじめる" }).click();
+  await expect(page).toHaveURL(/#lesson\/variables-calculation$/);
+  await expect(main.getByText("x <- 10", { exact: true })).toBeVisible();
+  const home = main.getByRole("button", { name: "← レッスン一覧" });
+  const next = main.getByRole("button", { name: "次へ →" });
+  await home.click();
+  await expect(page).toHaveURL(/#course\/r-first$/);
+  await expect(course).toHaveAttribute("aria-pressed", "true");
+  await main.getByRole("button", { name: /CSV.jl & DataFrames.jl 入門/ }).click();
+  await expect(main.getByRole("link", { name: /rt_data.csv/ })).toHaveAttribute("href", "/Learning_Julia/data/rt_data.csv");
+  await next.click();
+  await expect(main.getByText(/df <- read.csv/)).toBeVisible();
+  await home.click();
+  await main.getByRole("button", { name: /グループ集計と結合/ }).click();
+  await expect(main.getByRole("link", { name: /participants.csv/ })).toHaveAttribute("href", "/Learning_Julia/data/participants.csv");
+  await next.click();
+  await expect(main.getByText(/約83ミリ秒/)).toBeVisible();
+  for (let i = 0; i < 3; i += 1) await next.click();
+  await expect(main.getByText(/as.logical/)).toBeVisible();
+  await expect(main.getByText(/約80ミリ秒/)).toBeVisible();
+  await home.click();
+  await main.getByRole("button", { name: "コース選択を解除" }).click();
+  await expect(main.getByText("0 / 286 問", { exact: true })).toBeVisible();
+  await main.getByRole("button", { name: /Rを使ったことがある方へ/ }).click();
+  await expect(page).toHaveURL(/#course\/r-first$/);
+});
+
+test("通常のレッスンはRを知らなくても読め、必要なら補足を開ける", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto("./#lesson/arrays");
+  const main = page.getByRole("main");
+  const summary = main.getByText("Rの書き方と比べる");
+  await expect(summary).toBeVisible();
+  const code = main.getByText(/rt <- c\(512/);
+  await expect(code).toBeHidden();
+  await summary.press("Enter");
+  await expect(code).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
+test("データの型では発展の3ページを飛ばして練習問題へ進める", async ({ page }) => {
+  await page.goto("./#lesson/data-types/3");
+  await page.getByRole("button", { name: "発展をとばして練習問題へ" }).click();
+  await expect(page.getByRole("heading", { name: /練習問題 1/ })).toBeFocused();
+  await expect(page).toHaveURL(/#lesson\/data-types\/7$/);
+  await page.getByRole("button", { name: "← 前へ" }).click();
+  await expect(page.getByText(/発展（任意）/)).toBeVisible();
+});
+
+test("発展編で結果の読み方と任意の実習を区別する", async ({ page }) => {
+  await page.goto("./#lesson/mixed-models");
+  const main = page.getByRole("main");
+  await expect(main.locator("strong").filter({ hasText: "自分で試す（任意）" })).toBeVisible();
+  await expect(main).not.toContainText("**");
+  await expect(main.getByText("MixedModels.jl", { exact: true })).toBeVisible();
 });
 
 test("再現可能project補講から実行可能Tarをdownloadできる", async ({ page }) => {
@@ -456,7 +509,7 @@ test("再現可能project補講から実行可能Tarをdownloadできる", async
   }
   await expect(page.getByRole("heading", { level: 2, name: "実行可能templateを展開し、clean runする" })).toBeVisible();
 
-  const download = page.getByRole("link", { name: /研究project templateをdownload/ });
+  const download = page.getByRole("link", { name: /研究用テンプレートを保存/ });
   await expect(download).toHaveAttribute(
     "href",
     "/Learning_Julia/templates/reproducible-study-template.tar"
@@ -490,7 +543,7 @@ test("Git補講を遅延読込し、公開境界つきTarへ到達できる", as
   await expect(
     page.getByRole("heading", { level: 2, name: "配布templateで、公開前の停止条件を練習する" })
   ).toBeVisible();
-  const download = page.getByRole("link", { name: /公開境界つき研究project templateをdownload/ });
+  const download = page.getByRole("link", { name: /公開用と非公開のデータを分けた研究用テンプレートを保存/ });
   await expect(download).toHaveAttribute(
     "href",
     "/Learning_Julia/templates/reproducible-study-template.tar"

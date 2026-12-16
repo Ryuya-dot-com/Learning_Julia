@@ -149,7 +149,7 @@ describe("番号に依存しない参照", () => {
   it("レッスン本文と演習に『レッスン+番号』がない", () => {
     const texts = [];
     for (const lesson of LESSONS) {
-      for (const page of lesson.pages) texts.push(page.t, ...(page.b || []), ...(page.a || []));
+      for (const page of lesson.pages) texts.push(page.t, page.rNote, ...(page.b || []), ...(page.a || []));
       for (const ex of lesson.ex) {
         texts.push(ex.q, ex.why, ex.hint, ...(ex.opts || []));
         for (const item of ex.items || []) texts.push(item.s, item.why);
@@ -157,6 +157,15 @@ describe("番号に依存しない参照", () => {
     }
     for (const value of texts.filter(Boolean)) {
       expect(String(value)).not.toMatch(NUMBERED_LESSON_REFERENCE);
+    }
+  });
+
+  it("学習ページの説明とRの補足に開発用の記録を含めない", () => {
+    for (const lesson of LESSONS) {
+      expect(JSON.stringify(lesson)).not.toMatch(/教材の自動検証|定期CI|CHECK_PASS|拡充スプリント|ACTUAL_HANDOFFS/);
+      for (const page of lesson.pages) {
+        if (page.rNote) expect(page.rNote.split("`").length % 2).toBe(1);
+      }
     }
   });
 
@@ -236,7 +245,7 @@ describe("データの整形・保存・再利用回の学習契約", () => {
   it("ロードマップがRData・RDSを訂正し、Stanを任意bridgeにする", () => {
     const roadmap = readFileSync(join(ROOT, "public", "roadmap.html"), "utf8");
     expect(roadmap).toContain("データの整形・保存・再利用");
-    expect(roadmap).toContain("RData.jlが文書化するのは.rda／.RDataの読込");
+    expect(roadmap).toContain(".rda／.RDataはRData.jlで読み、.rdsはRCall経由");
     expect(roadmap).toContain("RCall: RDS");
     expect(roadmap).toContain("StanSample 7.10.3／CmdStan 2.39.0の実行例");
     expect(roadmap).not.toContain(".RData・.rds は RData.jl で直接読めます");
@@ -325,7 +334,7 @@ describe("再現可能な研究プロジェクト補講の学習契約", () => {
 
     expect(download).toEqual({
       path: "templates/reproducible-study-template.tar",
-      label: "研究project templateをdownload (.tar)",
+      label: "研究用テンプレートを保存 (.tar)",
     });
     expect(existsSync(archivePath)).toBe(true);
     for (const relativePath of [
@@ -444,7 +453,7 @@ describe("Gitで研究履歴と公開境界を管理する補講の学習契約"
     expect(roadmap).toContain("Git LFSも匿名化ではない");
     expect(download).toEqual({
       path: "templates/reproducible-study-template.tar",
-      label: "公開境界つき研究project templateをdownload (.tar)",
+      label: "公開用と非公開のデータを分けた研究用テンプレートを保存 (.tar)",
     });
   });
 });
@@ -470,7 +479,9 @@ describe("浮動小数点と数値安定性の学習契約", () => {
     }
     expect(text).toContain("-921.034");
     expect(text).toContain("(raw = true, rounded = false, shown = 0.05)");
-    expect(text).toContain("先取り案内");
+    const optional = lesson.pages.filter((page) => page.optional);
+    expect(optional).toEqual(lesson.pages.slice(3, 6));
+    expect(optional[0].b.join("")).toContain("練習問題は前半で学んだ4つの型だけで解けます");
   });
 
   it("全教材本文・演習にレビュー応答由来のメタ表現が残っていない", () => {
@@ -1297,10 +1308,12 @@ describe("発展ブロックの学習深度契約", () => {
   it("全章が必須理解・出力読解・任意実装を分離する", () => {
     for (const id of advancedIds) {
       const lesson = LESSONS.find((item) => item.id === id);
-      const text = JSON.stringify(lesson);
-      expect(text, `${id} に必須理解がない`).toContain("`必須理解`");
-      expect(text, `${id} に出力読解がない`).toContain("`出力読解`");
-      expect(text, `${id} に任意実装がない`).toContain("`任意実装`");
+      expect(lesson.pages[0].t).toContain("？");
+      expect(lesson.pages[0].b).toEqual([
+        expect.stringMatching(/^\*\*まず考えること\*\*/),
+        expect.stringMatching(/^\*\*結果の読み方\*\*/),
+        expect.stringMatching(/^\*\*自分で試す（任意）\*\*/),
+      ]);
       expect(lesson.tag, `${id} のtagに任意性がない`).toContain("任意");
       const code = lesson.pages.map((page) => page.code || "").join("\n");
       expect(code).not.toMatch(/Pkg\.(add|activate|instantiate)/);
@@ -1310,10 +1323,10 @@ describe("発展ブロックの学習深度契約", () => {
   it("ロードマップとNB5が任意実装の停止点を明示する", () => {
     const roadmap = readFileSync(join(ROOT, "public", "roadmap.html"), "utf8");
     const notebook = readFileSync(join(ROOT, "public", "notebooks", "nb5-advanced.jl"), "utf8");
-    expect(roadmap).toContain("必須概念→出力読解→任意実装");
+    expect(roadmap).toContain("自分で試す（任意）");
     expect(roadmap).toContain("初回はコードを実行しなくても修了");
-    expect(roadmap).toContain("formula必須");
-    expect(roadmap).toContain("simulation任意");
+    expect(roadmap).toContain("モデル式の読み方");
+    expect(roadmap).toContain("シミュレーションは任意");
     expect(notebook).toContain("任意実装ラボ");
     expect(notebook).toContain("ノートを実行しなくてもSTEP 5の学習は完了");
     expect(notebook).toContain("計算例の確認、研究計画書の達成、未検証の点を分けて");

@@ -294,7 +294,7 @@ function TfEx({ ex, solved, firstTry, onAnswer }) {
    レッスン画面
    ============================================================ */
 
-function PageBody({ page }) {
+function PageBody({ page, compareR = false }) {
   return (
     <>
       {(page.b || []).map((s, i) => (
@@ -302,7 +302,27 @@ function PageBody({ page }) {
           <T>{s}</T>
         </p>
       ))}
+      {page.download && (
+        <a
+          href={import.meta.env.BASE_URL + page.download.path}
+          download
+          className="mb-4 inline-flex min-h-11 items-center rounded-full px-5 py-2.5 text-sm font-bold transition-opacity hover:opacity-85"
+          style={{ background: C.purple, color: "#FFFFFF" }}
+        >
+          ↓ {page.download.label}
+        </a>
+      )}
       {page.code && <CodeBlock code={page.code} output={page.out} error={page.err} lang={page.lang} />}
+      {page.rNote && (
+        <details open={compareR} className="my-4 rounded-xl px-4 text-sm" style={{ background: C.purpleSoft }}>
+          <summary className="min-h-11 cursor-pointer py-3 font-bold" style={{ color: C.purpleDeep }}>
+            Rの書き方と比べる
+          </summary>
+          <p className="pb-4 leading-7" style={{ color: C.body, overflowWrap: "anywhere" }}>
+            <T>{page.rNote}</T>
+          </p>
+        </details>
+      )}
       {page.fig && (
         <figure
           className="my-4 min-w-0 overflow-hidden rounded-xl p-3"
@@ -321,16 +341,6 @@ function PageBody({ page }) {
           )}
         </figure>
       )}
-      {page.download && (
-        <a
-          href={import.meta.env.BASE_URL + page.download.path}
-          download
-          className="mb-4 inline-flex min-h-11 items-center rounded-full px-5 py-2.5 text-sm font-bold transition-opacity hover:opacity-85"
-          style={{ background: C.purple, color: "#FFFFFF" }}
-        >
-          ↓ {page.download.label}
-        </a>
-      )}
       {(page.a || []).map((s, i) => (
         <p key={i} className="mb-3 text-sm leading-7" style={{ color: C.body }}>
           <T>{s}</T>
@@ -347,6 +357,7 @@ function clampStepIdx(step, length) {
 
 function LessonView({
   lesson,
+  activePath,
   step = 1,
   onStepChange,
   doneSet,
@@ -395,6 +406,10 @@ function LessonView({
   }, [idx]);
 
   const cur = items[idx];
+  const afterOptional = items[idx + 1]?.p?.optional
+    ? items.findIndex((item, i) => i > idx && !item.p?.optional)
+    : -1;
+  const pathIndex = Array.isArray(activePath.lessonIds) ? activePath.lessonIds.indexOf(lesson.id) : -1;
   const total = lesson.ex.length;
   const solvedCount = doneSet.size;
   const pct = Math.round((idx / (items.length - 1)) * 100);
@@ -403,6 +418,11 @@ function LessonView({
     <div>
       <div className="mb-5">
         <h1 className="sr-only" tabIndex={-1}>{lesson.title}</h1>
+        {pathIndex >= 0 && (
+          <p className="mb-1 text-xs font-bold" style={{ color: C.purpleDeep }}>
+            {activePath.label}　{pathIndex + 1} / {activePath.lessonIds.length} レッスン
+          </p>
+        )}
         <div className="mb-3 flex items-center justify-between">
           <button
             className="inline-flex min-h-11 items-center text-sm font-bold"
@@ -412,7 +432,7 @@ function LessonView({
             ← レッスン一覧
           </button>
           <span className="text-xs font-bold" style={{ color: C.sub, fontFamily: MONO }}>
-            {idx + 1} / {items.length}
+            {idx + 1} / {items.length} ページ
           </span>
         </div>
         <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: C.track }}>
@@ -431,12 +451,12 @@ function LessonView({
         {cur.kind === "page" && (
           <div>
             <div className="mb-2 text-xs font-bold tracking-widest" style={{ color: C.purpleDeep, fontFamily: MONO }}>
-              {headLabel}
+              {pathIndex >= 0 ? lesson.title : headLabel}{cur.p.optional && "　発展（任意）"}
             </div>
             <h2 ref={headingRef} tabIndex={-1} className="mb-4 text-xl font-bold" style={{ color: C.ink }}>
               {cur.p.t}
             </h2>
-            <PageBody page={cur.p} />
+            <PageBody page={cur.p} compareR={activePath.id === "r-first"} />
           </div>
         )}
 
@@ -502,7 +522,7 @@ function LessonView({
                   <TriDots filled={3} size={14} />
                 </div>
                 <h2 ref={headingRef} tabIndex={-1} className="mb-2 text-2xl font-bold" style={{ color: C.ink }}>
-                  {doneLabel}
+                  {pathIndex >= 0 ? lesson.title + " 修了!" : doneLabel}
                 </h2>
                 <p className="mb-6 text-sm" style={{ color: C.sub }}>
                   練習問題 {total} 問、すべてクリアしました。
@@ -608,6 +628,11 @@ function LessonView({
         <Btn kind="quiet" onClick={() => goStep(idx - 1)} disabled={idx === 0}>
           ← 前へ
         </Btn>
+        {items[afterOptional]?.kind === "ex" && (
+          <Btn kind="quiet" onClick={() => goStep(afterOptional)}>
+            発展をとばして練習問題へ
+          </Btn>
+        )}
         {cur.kind !== "done" && (
           <Btn onClick={() => goStep(idx + 1)}>
             {items[idx + 1] && items[idx + 1].kind === "done" ? "まとめへ" : "次へ →"}
@@ -644,15 +669,17 @@ function Home({ lessons, progress, activePath, setActivePath, onOpen, onCheat, o
     [hasQuery, query]
   );
 
-  const totalEx = lessons.reduce((s, l) => s + l.exCount, 0);
-  const doneEx = lessons.reduce((s, l) => s + (progress.done[l.id] || []).length, 0);
-  const doneLessons = lessons.filter((l) => (progress.done[l.id] || []).length === l.exCount).length;
+  const inCourse = Array.isArray(activePath.lessonIds);
+  const progressLessons = inCourse ? pathLessons : lessons;
+  const totalEx = progressLessons.reduce((s, l) => s + l.exCount, 0);
+  const doneEx = progressLessons.reduce((s, l) => s + (progress.done[l.id] || []).length, 0);
   const numberedLessons = lessons.filter((l) => l.num != null).length;
   const supplementalLessons = lessons.filter((l) => l.section === "extra").length;
   const bridgeLessons = lessons.filter((l) => l.section === "bridge").length;
   const intermediateLessons = lessons.filter((l) => l.section === "intermediate").length;
   const advancedCompLessons = lessons.filter((l) => l.section === "advanced-comp").length;
-  const allDone = doneLessons === lessons.length;
+  const allDone = doneEx === totalEx;
+  const rCourse = LEARNING_PATHS.find((path) => path.id === "r-first");
   const firstIncomplete = pathLessons.find((l) => (progress.done[l.id] || []).length < l.exCount);
   const pct = Math.round((doneEx / totalEx) * 100);
   const dotsFilled = allDone ? 3 : Math.floor((doneEx / totalEx) * 3);
@@ -693,18 +720,41 @@ function Home({ lessons, progress, activePath, setActivePath, onOpen, onCheat, o
       <h1 tabIndex={-1} className="mb-1.5 text-3xl font-bold tracking-tight" style={{ color: C.ink }}>
         はじめてのJulia
       </h1>
-      <p className="mb-6 text-sm leading-6" style={{ color: C.sub }}>
-        ゼロから学ぶ、研究のためのプログラミング。番号付き全{numberedLessons}レッスン
-        {supplementalLessons > 0 && `＋補講${supplementalLessons}本`}
-        {bridgeLessons > 0 && `＋R・Stan・Python連携${bridgeLessons}本`}
-        {intermediateLessons > 0 && `＋中級編${intermediateLessons}本`}
-        {advancedCompLessons > 0 && `＋上級編${advancedCompLessons}本`}で、データ解析の入り口から高速計算・動的モデル・MCMCまで案内します。
+      <p className="mb-2 text-sm leading-6" style={{ color: C.body }}>
+        画面のコードを読んで結果を予想し、練習問題で確かめましょう。読むだけならインストールは不要です。自分のPCで試す手順は「Juliaを手元に入れる」で学べます。
       </p>
+      {activePath.id === "all" && (
+        <button
+          className="mb-3 min-h-11 text-left text-sm font-bold underline"
+          style={{ color: C.purpleDeep }}
+          onClick={() => setActivePath(rCourse)}
+        >
+          Rを使ったことがある方へ　集計までの{rCourse.lessonIds.length}レッスン →
+        </button>
+      )}
+      {inCourse && (
+        <div className="mb-3 rounded-xl p-3 text-sm leading-6" style={{ background: C.purpleSoft, color: C.purpleDeep }}>
+          <strong>{activePath.label}</strong>
+          <p>{activePath.desc}</p>
+          <button className="min-h-11 text-xs font-bold underline" onClick={() => setActivePath(LEARNING_PATHS[0])}>
+            コース選択を解除
+          </button>
+        </div>
+      )}
+      {!inCourse && (
+        <p className="mb-4 text-xs leading-6" style={{ color: C.sub }}>
+          番号付き全{numberedLessons}レッスン
+          {supplementalLessons > 0 && `＋補講${supplementalLessons}本`}
+          {bridgeLessons > 0 && `＋R・Stan・Python連携${bridgeLessons}本`}
+          {intermediateLessons > 0 && `＋中級編${intermediateLessons}本`}
+          {advancedCompLessons > 0 && `＋上級編${advancedCompLessons}本`}。
+        </p>
+      )}
 
       <div className="mb-6 rounded-2xl bg-white p-5" style={{ border: "1px solid " + C.line }}>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-sm font-bold" style={{ color: C.ink }}>
-            学習の進みぐあい
+            {inCourse ? "コースの進みぐあい" : "学習の進みぐあい"}
           </span>
           <span className="text-xs font-bold" style={{ color: C.sub, fontFamily: MONO }}>
             {doneEx} / {totalEx} 問
@@ -718,7 +768,7 @@ function Home({ lessons, progress, activePath, setActivePath, onOpen, onCheat, o
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs" style={{ color: C.faint }}>
-            3つの点がすべて灯ったら修了です
+            再読み込みで進みぐあいがリセットされます
           </span>
           {firstIncomplete && (
             <Btn onClick={() => onOpen(firstIncomplete.id)} className="px-4 py-2">
@@ -737,10 +787,12 @@ function Home({ lessons, progress, activePath, setActivePath, onOpen, onCheat, o
             <TriDots filled={3} size={14} />
           </div>
           <p className="text-base font-bold" style={{ color: C.purpleDeep }}>
-            全レッスン修了、おめでとうございます!
+            {inCourse ? `「${activePath.label}」を修了しました！` : "全レッスン修了、おめでとうございます!"}
           </p>
           <p className="mt-1 text-xs leading-5" style={{ color: "#5A3B6E" }}>
-            次はチートシートを片手に、実際のJulia(julialang.org)で手を動かしてみましょう。
+            {activePath.id === "r-first"
+              ? "条件別の平均と参加者情報の結合まで学びました。次は「データの整形・保存・再利用」で集計結果を保存してみましょう。"
+              : "次はチートシートを片手に、手元のJuliaで試してみましょう。"}
           </p>
         </div>
       )}
@@ -868,8 +920,8 @@ function Home({ lessons, progress, activePath, setActivePath, onOpen, onCheat, o
             style={{ background: C.purpleSoft, color: C.purpleDeep }}
           >
             <span className="min-w-0 flex-1" style={{ overflowWrap: "anywhere" }}>
-              <strong className="font-bold">{activePath.label}:</strong> {activePath.desc}
-              {Array.isArray(activePath.lessonIds) && (
+              <strong className="font-bold">{activePath.label}</strong> {activePath.id === "incomplete" && activePath.desc}
+              {inCourse && (
                 <span className="ml-1 font-bold" style={{ fontFamily: MONO }}>
                   （{pathLessons.filter((l) => (progress.done[l.id] || []).length === l.exCount).length} /{" "}
                   {pathLessons.length} 修了）
@@ -1035,7 +1087,7 @@ function Home({ lessons, progress, activePath, setActivePath, onOpen, onCheat, o
 
       <div className="mt-8 flex flex-col items-center gap-2 pb-6 text-center">
         <p className="text-xs" style={{ color: C.faint }}>
-          進みぐあいは、このページを開いているあいだだけ記録されます
+          ページを再読み込みすると、進みぐあいはリセットされます。
         </p>
         <a
           className="inline-flex min-h-11 items-center text-xs font-bold underline"
@@ -1751,7 +1803,7 @@ function ToolkitView({
         Julia 逆引き・スターターレシピ
       </h1>
       <p className="mb-4 text-sm leading-6" style={{ color: C.sub }}>
-        R・Python経験者が迷いやすい構文の対訳辞典と、手元の研究へそのままコピー＆保存して使える目的別スタータースクリプト集です。
+        RやPythonの関数名を検索すると、Juliaでの書き方を確認できます。まずは mean や group_by を試してみましょう。レシピには実行前に用意するファイルやパッケージも示しています。
       </p>
 
       <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="ツール切り替え">

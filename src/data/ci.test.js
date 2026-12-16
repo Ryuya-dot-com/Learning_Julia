@@ -20,7 +20,7 @@ describe("CIの検証境界", () => {
   const packageJson = read("package.json");
   const participantBuildCheck = read("scripts/p2-participant-preview-build-check.mjs");
   const dependabot = read(".github/dependabot.yml");
-  const repositoryReadme = read("README.md");
+  const contributorGuide = read("CONTRIBUTING.md");
 
   it("実在するAction majorと共通Node版ファイルを使う", () => {
     expect(deploy).toContain("actions/checkout@v7");
@@ -107,8 +107,8 @@ describe("CIの検証境界", () => {
     expect(validationReadme).toContain(`全${listed.length}本`);
     expect(validationReadme).toContain(`${publicChecks.length}本`);
     expect(validationReadme).toContain(`${researchChecks.length}本`);
-    expect(repositoryReadme).toContain(`数値検証${publicChecks.length}本`);
-    expect(repositoryReadme).toContain(`数値検証${researchChecks.length}本`);
+    expect(contributorGuide).toContain(`数値検証${publicChecks.length}本`);
+    expect(contributorGuide).toContain(`数値検証${researchChecks.length}本`);
   });
 
   it("P2数値研究とlocal APIの検査は公開処理から分けて変更時・毎週実行する", () => {
@@ -157,8 +157,8 @@ describe("CIの検証境界", () => {
     expect(bridge).toContain(
       "run: julia --project=examples/reproducible-study scripts/reproducible-template-check.jl"
     );
-    expect(repositoryReadme).toContain("## R・Stan配布templateの検査");
-    expect(repositoryReadme).toContain(
+    expect(contributorGuide).toContain("## R・Stan配布templateの検査");
+    expect(contributorGuide).toContain(
       "RUN_STAN_TEMPLATE_CHECK=1 julia --project=examples/reproducible-study"
     );
   });
@@ -181,11 +181,11 @@ describe("CIの検証境界", () => {
   });
 
   it("教材の追加手順が本文と軽量カタログの両方を案内する", () => {
-    expect(repositoryReadme).toContain("src/data/lessons/catalog.js");
+    expect(contributorGuide).toContain("src/data/lessons/catalog.js");
     for (const field of ["path", "id", "title", "tag", "exCount"]) {
-      expect(repositoryReadme).toContain(`\`${field}\``);
+      expect(contributorGuide).toContain(`\`${field}\``);
     }
-    expect(repositoryReadme).not.toContain("ファイルを置くだけ");
+    expect(contributorGuide).not.toContain("ファイルを置くだけ");
   });
 
   it("Dropbox同期除外スクリプトがビルド成果物とローカル検証出力を網羅する", () => {

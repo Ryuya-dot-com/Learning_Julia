@@ -31,6 +31,25 @@ mktempdir() do dir
     run(`node $(joinpath(@__DIR__, "export-teaching-examples.mjs")) $dir`)
     cd(dir) do
         @testset "掲載コードと出力" begin
+            # 受講者が保存する2ファイルを使い、試行の集計から参加者情報の結合までを追う。
+            for file in ("rt_data.csv", "participants.csv")
+                cp(joinpath(@__DIR__, "..", "public", "data", file), file)
+            end
+            trials = Module(:Trials)
+            check_chapter(trials, "l14")
+            check_chapter(trials, "l15")
+            Core.eval(trials, :(using Test))
+            Core.eval(trials, quote
+                @test size(df) == (12, 4)
+                @test size(slow, 1) == 2
+                @test eltype(df.correct) == Bool
+                @test size(correct_trials) == (10, 4)
+                @test combine(groupby(correct_trials, :cond), nrow => :n).n == [5, 5]
+                @test size(joined) == (12, 6)
+                @test count(ismissing, joined.age) == 4
+                @test diff(combine(gd, :rt => mean => :avg).avg) ≈ [82.65]
+            end)
+
             # 中級3の Dual を中級5の尤度関数へそのまま渡せるか。
             scope = Module(:Ordinal)
             check_chapter(scope, "m03")

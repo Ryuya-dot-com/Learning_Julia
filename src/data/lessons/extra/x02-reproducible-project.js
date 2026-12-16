@@ -280,7 +280,7 @@ julia --project=. code/run_stan_bridge.jl`,
       lang: "ターミナル",
       download: {
         path: "templates/reproducible-study-template.tar",
-        label: "研究project templateをdownload (.tar)",
+        label: "研究用テンプレートを保存 (.tar)",
       },
       a: [
         "展開機能つきfile managerを使っても構いません。公開合成例を実データで上書きせず、READMEに従って`data/raw/`へ別fileとして置きます。schema、dictionary、study.toml、primary key、欠測・除外規則、privacy方針も研究固有の定義へ変更してください。",

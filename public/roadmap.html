@@ -96,7 +96,7 @@ h1{
   margin-top:18px; display:grid; grid-template-columns:repeat(2,1fr); gap:14px;
 }
 .lesson{
-  background:#fff; border:1px solid var(--line); border-radius:16px;
+  min-width:0; background:#fff; border:1px solid var(--line); border-radius:16px;
   padding:16px 18px; display:flex; flex-direction:column;
   transition:transform .2s ease, box-shadow .2s ease;
 }
@@ -157,9 +157,13 @@ h1{
 .sq p{margin:0; font-size:12.5px; color:var(--faint)}
 .sq code{font-family:var(--mono); font-size:11px; background:#F5F2EC; color:#5A4470; padding:1px 6px; border-radius:5px}
 
-/* ---------- 完了スプリントと長期運用計画 ---------- */
-.planned{border-style:dashed}
-.planned p + p{margin-top:8px}
+/* ---------- 学び始める場所とR利用者向けの補足 ---------- */
+.starts{display:grid; grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr)); gap:10px; margin:20px 0}
+.starts a{background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; font-size:14px; color:var(--purple-deep); text-underline-offset:3px}
+.starts strong{display:block; color:var(--ink); margin-bottom:4px}
+.starts a:hover,.starts a:focus-visible{border-color:var(--purple)}
+.wrap{overflow-wrap:anywhere}
+.chips code{max-width:100%; white-space:normal}
 .plan-gate{
   margin-top:16px; background:#fff; border:1px solid var(--line);
   border-radius:16px; padding:18px 20px;
@@ -228,9 +232,14 @@ html.js .reveal.in{opacity:1; transform:none}
 
   <header class="reveal">
     <p class="backlink"><a href="./">← アプリにもどる</a></p>
-    <p class="eyebrow">学習アプリ「はじめてのJulia」公開教材の全体像</p>
+    <p class="eyebrow">はじめてのJulia</p>
     <h1>学習ロードマップ</h1>
-    <p class="lede">文法の土台(基礎編)から、データハンドリング、確率分布、標本分布、推定、相関・回帰、そして混合モデルと研究計画まで。R・Stan・Pythonとの連携ルートも備え、分布を作り乱数を引くJuliaのコードを縦糸に、統計と機械学習・科学計算を「体験」で積み上げるロードマップです。</p>
+    <p class="lede">最初の目標は、12回の反応時間を条件ごとに分け、平均がどれだけ違うかを説明することです。手元にJuliaがなくても、画面のコードと結果を読んで問題に答えられます。</p>
+    <nav class="starts" aria-label="学び始める場所">
+      <a href="./#lesson/julia-introduction"><strong>プログラミングは初めて</strong>文字の表示と計算から始める →</a>
+      <a href="./#course/r-first"><strong>Rを使ったことがある</strong>Rの書き方と比べながら集計する →</a>
+      <a href="./#lesson/local-environment"><strong>自分のPCで試したい</strong>Juliaを入れて最初の計算をする →</a>
+    </nav>
     <p class="meta"><span>基礎編〜測定・依存構造・研究計画編 全37レッスン公開中</span><span class="sep">/</span><span>中級編8本・上級編8本・R・Stan・Python連携5本・補講12本も公開中</span><span class="sep">/</span><span>対象:プログラミング未経験〜</span></p>
   </header>
 
@@ -242,7 +251,7 @@ html.js .reveal.in{opacity:1; transform:none}
       <div>
         <span class="pstep">基礎編・公開中</span>
         <h2>レッスン 1–9 <span class="psub">文法の土台</span></h2>
-        <p class="ptag">変数から関数まで、1画面1トピックで。Float64の有限精度・underflow・丸め前判定も導入し、最後は反応時間データの平均・SD・外れ値カウントを体験して修了します。</p>
+        <p class="ptag">数に名前をつけ、複数の値を配列にまとめ、反応時間の平均と標準偏差を求めます。小数をどこまで正確に表せるか（Float64の有限精度）は、必要になったときに読み返せます。</p>
       </div>
       <div class="base-card">
         <ol class="base-list">
@@ -265,7 +274,7 @@ html.js .reveal.in{opacity:1; transform:none}
       <div>
         <span class="pstep">STEP 0 / 環境構築・公開中</span>
         <h2>レッスン 10 <span class="psub">Juliaを手元に</span></h2>
-        <p class="ptag">ここが最初の実機作業。あなたのPCにJuliaを入れて、以降のすべてのレッスンを「自分でも試せる」状態にします。</p>
+        <p class="ptag">手元でコードを動かすには、ここでJuliaをインストールします。すでに使える方は「REPLで最初の一歩」からどうぞ。</p>
       </div>
       <div class="lessons">
         <article class="lesson">
@@ -301,7 +310,7 @@ html.js .reveal.in{opacity:1; transform:none}
         <article class="lesson">
           <span class="lnum">L13</span>
           <h3>内包表記</h3>
-          <p>「ループしながら配列をつくる」を1行で書く、Juliaらしいイディオムです。</p>
+          <p>条件に合う値だけを選び、新しい配列を1行で作ります。</p>
           <div class="chips"><code>[x^2 for x in 1:10]</code></div>
         </article>
         <article class="lesson">
@@ -313,13 +322,13 @@ html.js .reveal.in{opacity:1; transform:none}
         <article class="lesson">
           <span class="lnum">L15</span>
           <h3>グループ集計と結合</h3>
-          <p>条件×参加者の平均を groupby → combine で一撃。参加者属性の表とは leftjoin で合体。パイプ(@chain)で上から下へ読める書き方も。</p>
+          <p>12試行を一致・不一致の2条件に分けて平均を求めます。参加者の年齢を別の表から結合し、行数と欠損も確認します。</p>
           <div class="chips"><code>groupby</code><code>combine</code><code>leftjoin</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">L16</span>
           <h3>データの整形・保存・再利用</h3>
-          <p>横持ち／縦持ちの変換と一括連結から、CSV・Arrow・JLD2・Serializationの使い分けへ。RDSとの違い、model objectだけに依存しない保存、round trip検査まで扱います。</p>
+          <p>表の縦横を入れ替え、複数の表を連結します。RのRDSとの違いを押さえ、保存した表を読み直して列の型と値が保たれているか確かめます。</p>
           <div class="chips"><code>stack / vcat</code><code>CSV / Arrow</code><code>JLD2</code><code>round trip</code></div>
         </article>
       </div>
@@ -394,7 +403,7 @@ html.js .reveal.in{opacity:1; transform:none}
           <p>「n=20・効果量 d=0.5 の実験、何%有意になる?」——1万回の仮想実験を数秒で回して、検定力分析を自作します。ブートストラップや順列検定への入り口にも。</p>
           <div class="code">
             <div class="codehead"><i class="cd r"></i><i class="cd g"></i><i class="cd p"></i><span>Julia</span></div>
-            <pre><span class="kw">using</span> Random, Distributions, HypothesisTests
+            <pre tabindex="0" aria-label="シミュレーションのコード"><span class="kw">using</span> Random, Distributions, HypothesisTests
 
 <span class="kw">function</span> power_sim(rng, n, d; nsim = <span class="num">10_000</span>)
     hits = <span class="num">0</span>
@@ -487,32 +496,32 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
       <div>
         <span class="pstep">STEP 5 / 測定・依存構造・研究計画編・公開中</span>
         <h2>レッスン 33–37 <span class="psub">測定、依存構造、研究計画</span></h2>
-        <p class="ptag">各章を「必須概念→出力読解→任意実装」の3層で進めます。初回はコードを実行しなくても修了でき、研究上必要になった章だけ実装へ戻れます。</p>
+        <p class="ptag">まず各章の問いを読み、表や図から何が言えるか考えましょう。初回はコードを実行しなくても修了できます。「自分で試す（任意）」には必要なときに戻れます。</p>
       </div>
       <div class="lessons">
         <article class="lesson">
           <span class="lnum">L33</span>
           <h3>古典的テスト理論と項目分析</h3>
           <p>通過率と修正済み項目–合計相関から、parallel／τ等価／congeneric、α・KR-20・ω・κを整理。一般化可能性理論とIRTへ測定モデルを拡張します。</p>
-          <div class="chips"><code>概念必須</code><code>実装任意</code><code>KR-20</code><code>ω / κ</code><code>IRT</code></div>
+          <div class="chips"><code>考え方</code><code>実装は任意</code><code>KR-20</code><code>ω / κ</code><code>IRT</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">L34</span>
           <h3>収束的・弁別的妥当性</h3>
           <p>複数trait×複数methodのMTMM相関行列を生成し、収束・弁別・method効果をパターンとして検証。共有項目、希薄化修正、外的基準の反例も扱います。</p>
-          <div class="chips"><code>概念必須</code><code>実装任意</code><code>MTMM</code><code>Fisher CI</code></div>
+          <div class="chips"><code>考え方</code><code>実装は任意</code><code>MTMM</code><code>Fisher CI</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">L35</span>
           <h3>within／betweenデザインと混合効果モデル</h3>
           <p>擬似反復を反例に、Gaussian／Bernoulliのランダム切片・傾き、交差・入れ子構造を整理。パネルの個人別時間傾きとlag残差、GLMMの条件付き／周辺確率、Brier score・log loss、配備単位に対応したgrouped検証まで接続します。</p>
-          <div class="chips"><code>formula必須</code><code>fit任意</code><code>(1+cond|subj)</code><code>panel／lag</code><code>conditional／marginal</code><code>grouped CV</code></div>
+          <div class="chips"><code>モデル式の読み方</code><code>推定は任意</code><code>(1+cond|subj)</code><code>panel／lag</code><code>conditional／marginal</code><code>grouped CV</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">L36</span>
           <h3>測定誤差と希薄化</h3>
           <p>古典的誤差と差別的誤差、結果／説明変数の非対称性、Berkson誤差、誤分類を生成モデルで比較。重回帰の係数汚染と信頼性感度分析から補正法を監査します。</p>
-          <div class="chips"><code>方向理解必須</code><code>simulation任意</code><code>regression dilution</code><code>Berkson</code><code>SIMEX</code></div>
+          <div class="chips"><code>誤差の影響</code><code>シミュレーションは任意</code><code>regression dilution</code><code>Berkson</code><code>SIMEX</code></div>
         </article>
         <article class="lesson">
           <span class="badge">卒業制作</span>
@@ -520,7 +529,7 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
           <h3>デザインの検定力設計</h3>
           <p>参加者×項目のランダム傾き、測定信頼性、欠測を生成し、第I種過誤・検定力・MCSE・Wilson区間・singular率を同じ解析パイプラインで監査する卒業制作です。</p>
           <p>NB5は基準条件の計算例と、6観点で読む任意の研究計画書を分けています。付属関数は反復ごとの停止コード・推定値・特異適合・例外を記録し、解析可能な試行と全試行の検出率を別々の分母・MCSE・区間で返します。</p>
-          <div class="chips"><code>設計原理必須</code><code>simulation任意</code><code>refit!</code><code>MCSE</code><code>感度分析</code></div>
+          <div class="chips"><code>研究計画</code><code>シミュレーションは任意</code><code>refit!</code><code>MCSE</code><code>感度分析</code></div>
         </article>
       </div>
     </section>
@@ -650,46 +659,45 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
       <span class="node" aria-hidden="true"></span>
       <div>
         <span class="pstep">ブリッジ / R・Stan・Pythonとの連携</span>
-        <h2>Juliaと外部の統計・機械学習環境を、置き換えずに分業する <span class="psub">公開中・全5本</span></h2>
-        <p class="ptag">「データの整形・保存・再利用」を終えた後の任意トラック。受け渡し契約から始め、Julia→R、R→Julia、Julia→Stan、さらにPythonの機械学習資産とつなぐJulia↔Pythonへ進みます。外部環境がなくてもNB6で境界設計を演習できます。</p>
+        <h2>R・Stan・PythonをJuliaと組み合わせる <span class="psub">公開中・全5本</span></h2>
+        <p class="ptag">「データの整形・保存・再利用」の後に進めます。最初は言語をまたいでも同じ表を読めるか確かめます。RやStanをインストールしていなくても、演習ノート6でデータの渡し方を練習できます。</p>
       </div>
       <div class="lessons">
         <article class="lesson">
           <span class="lnum">橋1 / 受け渡し</span>
           <h3>R・Stanへ渡すデータの契約(公開中)</h3>
-          <p>一行の観測単位、列型、欠損、カテゴリ水準、主keyを先に決めます。RData.jlが文書化するのは.rda／.RDataの読込です。RCallからRDSを扱い、言語中立の表にはCSV・Arrowを使います。入力hash、schema版、実行環境も結果と一緒に残します。</p>
+          <p>1行の意味、列の型、欠損の表し方、行を区別するIDを決めます。Rの.rda／.RDataはRData.jlで読み、.rdsはRCall経由でRの関数を使って読みます。表の受け渡しにはCSVやArrowも使えます。</p>
           <div class="chips"><code>schema</code><code>round trip</code><code>RCall: RDS</code><code>SHA-256</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">橋2 / Julia → R</span>
           <h3>RCallでJuliaからRを呼ぶ(公開中)</h3>
-          <p>@rputで値を渡し、R側で必要な処理だけを実行し、rcopy／@rgetで最小の結果を戻します。R_HOME、R package版、factor・NAの変換も確認します。</p>
+          <p>Juliaで作ったデータをRに渡し、Rの関数で計算して結果を戻します。カテゴリを表すfactorや欠損を表すNAがどう変換されるかも確認します。</p>
           <div class="chips"><code>RCall</code><code>@rput / @rget</code><code>rcopy</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">橋3 / R → Julia</span>
           <h3>JuliaCallでRからJuliaを呼ぶ(公開中)</h3>
-          <p>Rを解析全体の入口に保ち、Juliaの関数だけを呼びます。julia_setup、projectの固定、型変換、起動・compile時間を含む測定までを扱います。</p>
+          <p>いつものRスクリプトの中で、計算の一部をJuliaの関数に任せます。両方で結果を比べ、Juliaの起動やデータ変換にかかる時間も測ります。</p>
           <div class="chips"><code>JuliaCall</code><code>julia_setup</code><code>julia_call</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">橋4 / Julia → Stan</span>
           <h3>StanSampleでStanを呼ぶ(公開中)</h3>
-          <p>StanSample 7.10.3／CmdStan 2.39.0の実行例として、公式archiveのSHA-256照合、model compile、4 chainのsampling、stansummary・diagnoseを一続きで確認します。Beta(6, 2)の解析解と事後予測平均でも検算し、生のdraws CSV、入力JSON、実行log、R̂・ESS・divergence、全成果物hashを保存します。macOS arm64とLinux arm64での新規導入に加え、2026-09-05にLinux／WindowsのCIでJulia依存の準備、CmdStanの新規build、R／Stan成果物の生成・再利用を確認済みです。両環境で変更時・毎週の実行検査を続けます。</p>
-          <div class="chips"><code>StanSample</code><code>CmdStan 2.39</code><code>解析解</code><code>事後予測</code><code>新規導入確認済み</code></div>
+          <p>StanSample 7.10.3／CmdStan 2.39.0の実行例で、JuliaからStanを起動し、4本の連鎖で推定します。理論上の答えが分かる例で数値を照合し、推定が安定したかを診断結果から読み取ります。</p>
+          <div class="chips"><code>StanSample</code><code>CmdStan 2.39</code><code>解析解</code><code>事後予測</code><code>推定の診断</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">橋5 / Julia ↔ Python</span>
           <h3>PythonCallでPythonの機械学習資産と分業する(公開中)</h3>
-          <p>事前学習済み基盤モデルやscikit-learnはPythonに任せ、認知シミュレーションやSciMLはJuliaで担う適材適所の分業を扱います。CondaPkg.tomlによる環境固定、Juliaの列優先（column-major）とNumPyの行優先（row-major）のメモリ配置差と転置混入の反例、pyconvertによる型安全な受け取りとArrow／Parquet疎結合契約を確認します。</p>
+          <p>Juliaの表や配列をPythonに渡し、scikit-learnなどで得た予測を戻します。データの並び方に注意し、行と列や予測対象が入れ替わっていないかを確認します。</p>
           <div class="chips"><code>PythonCall</code><code>CondaPkg.toml</code><code>column-major / row-major</code><code>pyconvert</code><code>Arrow分業</code></div>
         </article>
       </div>
       <div class="plan-gate">
-        <h3>公開後の引き継ぎ確認</h3>
-        <p>配布templateのR連携は<code>Rscript --vanilla</code>によるfile受け渡しです。RCall・JuliaCallの埋め込み実行は定期CIの対象ではありません。NB6の定期検査も未回答状態の実行であり、各連携例の実行や解答後の採点まで確認したことにはなりません。</p>
-        <p>配布templateのREADMEに、第三者が通常分析、R連携、Stan連携を説明なしで実行し、成果物と<code>created／reused</code>、sampling成功と診断を区別できるか確認する手順を収録しました。自動検証と開発環境でのclean runは完了していますが、第三者による確認は未実施です。最初の1人の結果は導線修正にだけ使い、理解率や教育効果の根拠にはしません。</p>
-        <div class="chips"><code>HANDOFF_CHECK_READY</code><code>ACTUAL_HANDOFFS_0</code><code>NO_TELEMETRY</code><code>aggregate only</code></div>
+        <h3>Rを使っている方へ</h3>
+        <p>Juliaの文法や集計を学ぶだけなら、Rとの接続は不要です。両方を使うときは、まず同じCSVを別々に読み込み、行数、欠損数、IDの先頭のゼロが一致するかを確かめましょう。</p>
+        <p>JuliaからRの関数を呼ぶときはRCall、RのスクリプトからJuliaの関数を呼ぶときはJuliaCallのレッスンへ進んでください。</p>
       </div>
     </section>
 
@@ -743,11 +751,11 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
         </div>
         <div class="sq">
           <h3>プロットで見るJuliaの強みと適材適所(公開中)</h3>
-          <p>二言語問題の解消、<code>@.</code>ドット融合による一時配列0B、多重ディスパッチ自動微分による数値微分V字曲線の突破、R・Pythonとの誠実な使い分けを実測プロットで比較します。</p>
+          <p>同じ計算でも書き方を変えると、新しく確保するメモリはどれくらい変わるでしょうか。微分の誤差や初回の待ち時間にも注目して、RやPythonとどう使い分けるか考えます。</p>
         </div>
         <div class="sq">
           <h3>Juliaらしい設計技法：多重ディスパッチ・ゼロコスト構造体・マクロ(公開中)</h3>
-          <p>基本演算の多重定義だけで既存の汎用RK4ソルバを誤差伝播型<code>Uncertain</code>や<code>Dual</code>が貫通する合成性、<code>isbitstype</code>不変構造体の連続メモリ配置、構文木<code>Expr</code>マクロとHoly Traitsを実測します。</p>
+          <p>同じ計算式に、値と誤差を組にした型や微分係数を含む型を渡してみます。引数の型に応じて演算が選ばれる仕組みや、型とメモリの関係を調べます。</p>
         </div>
       </div>
     </section>
@@ -757,139 +765,11 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
       <span class="node" aria-hidden="true"></span>
       <div class="goal-card">
         <span class="dots"><i class="r"></i><i class="g"></i><i class="p"></i></span>
-        <h2>ゴール:自分のデータを、自分の手で。</h2>
-        <p>統計はどの回も「生成 → 推定 → 復元」の一本線。本編37レッスンと補講を今のアプリ形式(1画面1トピック・即時フィードバック)で学び、仕上げは Pluto.jl ノートブックでの実データ演習へ。複数CSVの入力監査、成果物の書出し、分布の推定と予測診断、観測境界・依存・異質性までを接続しました。中級編・上級編・R／Stan連携は公開済みの任意トラック、選択人数を含む専用尤度の公開service化は独立した研究検証として扱います。</p>
+        <h2>自分のデータで試す前に</h2>
+        <p>練習用の表で「1行は何を表すか」「どの行を集計に含めたか」「平均の差をどの単位で読めばよいか」を説明してみましょう。次はコピーした表の値を1か所変え、どの結果が変わるか予想してから計算します。</p>
       </div>
     </section>
 
-    <!-- 付録: 教材の品質保証・研究開発ログ -->
-    <div class="plan-gate reveal" style="margin: 8px 0 36px; border-left: 4px solid #6B5B95; background: #FAF8F4;">
-      <h3 style="margin-top: 0;">付録：教材の品質保証・研究開発ログ（保守・関心のある方向け）</h3>
-      <p style="margin-bottom: 0;">学習カリキュラムは上の「ゴール」で完結しています。以下は、追加補講の完了条件（<code>P0-A〜P0-C</code>: 入出力と分布診断、<code>P1</code>: 観測境界・依存・混合分布）や、未公開の研究検証トラック（<code>P2</code>: 切断・打切り尤度、<code>P3</code>: 大規模ストリーム処理）の検証記録と公開判断規準です。</p>
-    </div>
-
-    <!-- 完了した拡充スプリント -->
-    <section id="next-expansion" class="phase reveal" style="--pc:#276DC3; --ps:#E9F0FA;">
-      <span class="node node-hollow" aria-hidden="true"></span>
-      <div>
-        <span class="pstep">拡充スプリント・P0〜P1完了</span>
-        <h2>入力から予測診断までを一本につないだ <span class="psub">番号付き37本は維持</span></h2>
-        <p class="ptag">新しい概念を本編へ詰めこまず、補講3本(4テーマ)とPluto演習へ分けました。P0-A・P0-B・P0-C・P1を公開し、入力から観測過程を含む予測診断までを接続しました。</p>
-      </div>
-      <div class="lessons">
-        <article class="lesson" data-roadmap-status="published">
-          <span class="lnum">P0-A</span>
-          <h3>複数CSVを安全に一つの表へ(公開中)</h3>
-          <p><strong>導線:</strong> L16から新補講「複数CSVと分析成果物の入出力」へ進み、NB1で実際の複数ファイルを読みます。</p>
-          <p><strong>範囲:</strong> <code>readdir</code>による列挙と順序固定、空入力、入力元列、型・欠測・必須列、列不一致、行数、主キー重複を入口で検査します。</p>
-          <p><strong>完了条件:</strong> 正常系に加え、0件・型違反・列違反・重複キーが意図した場所で停止することをJuliaで検証します。</p>
-          <div class="chips"><code>CSV.File(files)</code><code>source</code><code>strict</code><code>cols=:setequal</code></div>
-        </article>
-        <article class="lesson" data-roadmap-status="published">
-          <span class="lnum">P0-B</span>
-          <h3>分析成果物を再利用できる形で書き出す(公開中)</h3>
-          <p><strong>導線:</strong> 同じ入出力補講で、読込から集計、書出し、別processでの読戻しまでを一つの課題にします。</p>
-          <p><strong>範囲:</strong> 要約・係数・区間・予測・診断・除外記録を単純な表へ分離し、図とrun metadataを同じrun IDへ結びます。</p>
-          <p><strong>完了条件:</strong> rawを上書きせず、行数・列名・型・欠測・checksumをround tripで照合し、同名異内容の出力を拒否します。</p>
-          <div class="chips"><code>CSV.write</code><code>Arrow.write</code><code>round trip</code><code>run metadata</code></div>
-        </article>
-        <article class="lesson" data-roadmap-status="published">
-          <span class="lnum">P0-C</span>
-          <h3>分布を当てはめ、予測で反証する(公開中)</h3>
-          <p><strong>導線:</strong> L19と「分布のカタログ」から新補講「分布の推定と予測診断」へ進み、NB2で実データへ適用します。</p>
-          <p><strong>範囲:</strong> <code>fit</code>・<code>fit_mle</code>、parameter推定と不確かさの区別、同じ標本サイズのreplicate data、裾・0・分位点・最大値の診断を扱います。</p>
-          <p><strong>完了条件:</strong> 乱数の特定列ではなく、support・有限性・理論量・予測要約を検査し、平均だけ合う誤モデルの反例を含めます。</p>
-          <div class="chips"><code>fit / fit_mle</code><code>rand(rng, d, n)</code><code>replicate data</code><code>model check</code></div>
-        </article>
-        <article class="lesson" data-roadmap-status="published">
-          <span class="lnum">P1</span>
-          <h3>観測境界と依存を分布へ戻す(公開中)</h3>
-          <p><strong>導線:</strong> 分布推定の後半を、切断・打切り、多変量、異質性の順に進め、相関・混合モデルの既存回へ接続します。</p>
-          <p><strong>範囲:</strong> <code>truncated</code>と<code>censored</code>、<code>MvNormal</code>の共分散、<code>MixtureModel</code>による生成を扱います。</p>
-          <p><strong>完了条件:</strong> 除外と測定限界を区別し、独立生成と相関生成の差を復元します。混合分布は生成・読解までとし、推定機能があるとは説明しません。</p>
-          <div class="chips"><code>truncated / censored</code><code>MvNormal</code><code>MixtureModel</code><code>simulation</code></div>
-        </article>
-      </div>
-      <div class="plan-gate">
-        <h3>共通の公開ゲート</h3>
-        <ul>
-          <li>公式stableドキュメントでAPI・parameterization・非対応範囲を確認し、検証したJulia・package versionを教材へ記録する。</li>
-          <li>アプリは1画面1トピックと即時フィードバックを維持し、詳細実装は補講、統合課題はNB1／NB2へ分ける。</li>
-          <li>掲載コードは正常系と意図的失敗例を独立Julia scriptで検証し、乱数の具体値ではなく性質へtestを置く。</li>
-          <li>教材catalog、ロードマップ、Plutoノート、download、Vitest、build、Playwrightの同期がすべて通ってから公開中へ変更する。</li>
-        </ul>
-        <p><strong>今回の境界:</strong> 番号付き本編の増設・改番は行いません。<code>CSV.Rows</code>／<code>CSV.Chunks</code>は大規模データの任意発展、混合分布の推定は別packageを要する将来課題とします。</p>
-      </div>
-    </section>
-
-    <!-- 長期運用ロードマップ -->
-    <section id="strategic-horizons" class="phase reveal" style="--pc:#6B5B95; --ps:#F1EDF7;">
-      <span class="node node-hollow" aria-hidden="true"></span>
-      <div>
-        <span class="pstep">長期運用ロードマップ・判断規準</span>
-        <h2>追加する前に、学習価値と維持可能性を確かめる <span class="psub">Now / Next / Later / Hold</span></h2>
-        <p class="ptag">日付だけで約束せず、学習上の必要性、公式仕様、回復試験、依存コストが揃った項目だけを次の状態へ進めます。各段階は独立して見直せ、保留は失敗ではなく教材の焦点を守る判断です。</p>
-      </div>
-      <div class="lessons">
-        <article class="lesson" data-strategy-horizon="now">
-          <span class="lnum">NOW</span>
-          <h3>P0〜P1を定着させる</h3>
-          <p><strong>目的:</strong> 新機能より先に、入力、成果物、分布推定、観測過程を一人で往復できる学習経路を安定させます。</p>
-          <p><strong>観測するもの:</strong> 誤答が曖昧でないか、Notebookへ知識を移せるか、リンク・download・clean runが壊れていないかを、課題rubricと自動検証で追います。行動追跡のための外部telemetryは導入しません。</p>
-          <p><strong>技術面の確認:</strong> Julia数値回帰、Pluto、Vitest、build、Playwrightが揃って通り、既知のscope boundaryとpackage versionが教材から辿れます。個別検証に加え、複数CSVからfit・予測診断・forward観測設計・監査済み出力までを一時directory内で通す横断検証を維持します。</p>
-          <p><strong>学習面の残課題:</strong> 長い章の到達目標と問題を照合し、途中の理解確認と復習の導線を見直します。既存Notebookや卒業制作を、例と異なるdataに対して自力で使えるかは別途確かめます。自動検査の成功や第三者1人の引き継ぎ完了を、本編全体の学習成果とは扱いません。</p>
-          <p><strong>公開処理の範囲:</strong> 本編の数値検証22本と、Web・静的P2 previewの検査を公開条件にします。P2研究の数値検証12本と未公開のlocal API検査は、別の変更時・定期CIで維持します。</p>
-          <div class="chips"><code>P0_P1_PIPELINE_CHECK_PASS</code><code>learner path</code><code>no telemetry</code><code>regression gate</code></div>
-        </article>
-        <article class="lesson" data-strategy-horizon="next" data-strategy-status="research">
-          <span class="lnum">NEXT / P2 · RESEARCH</span>
-          <h3>観測過程を尤度へ入れる検証トラック(研究中・参加者previewのみ公開)</h3>
-          <p><strong>候補:</strong> 左・右打切りとtruncationについて、naiveなclamp後解析と専用尤度を同じ合成dataで比較します。初心者本編ではなく、生成過程を理解した後の任意補講から始めます。</p>
-          <p><strong>research gateの結果:</strong> <code>Optim 2.2.1</code>を隔離し、Normalの左右打切り・左truncationを240反復で検証しました。平均・SDの平均推定値は真値520・85へ回復し、4種類の95% Wald区間coverageは各0.95、両側選択確率とselection-count尤度の値・勾配・Hessianを含む基礎scriptは53検査を通過しました。</p>
-          <p><strong>stress境界:</strong> 標本数40・120・400と20%・60%・90%の打切り／切断を組み合わせた18条件を各160反復（2,880試行）で測定しました。40件・90%打切りでは通常観測不足が11/160、40件・90%左truncationではOptimが157/160を受理しても23/160が合成真値から破局的に逸脱し、試行全体の95%区間包含率は平均・SDで76.25%・80.62%でした。5開始値が同じ停留点へ収束しても回復を保証しないため、収束flagだけで公開可とは判定しません。</p>
-          <p><strong>識別・区間gate:</strong> 条件数、parameter相関、相対SE、推定選択確率によるdata-only warningを追加しました。閾値決定とseedを分けたholdoutでは破局的逸脱55/55を警告しました。さらに480試行のprofile likelihood pilotでは、90%左truncationのprofile解決率がn=40・120・400で13.75%・48.75%・91.25%と変化しました。解けた試行のcoverageはWaldより改善しても、未解決試行が多い条件を公開可能とは見なしません。</p>
-          <p><strong>外部妥当性と独立engine:</strong> 別の2母数・5種の片側/両側切断・n=40/120の20条件を各120反復しました。片側1,440試行の破局的逸脱62件はすべてwarningで検出できましたが、両側960試行ではfit失敗116件、受理後の破局的逸脱396件のうち143件を見逃しました。SciPy 1.17.1の<code>CensoredData + norm.fit</code>と<code>truncate + Nelder–Mead</code>による5照合は負の対数尤度が最大2.1×10⁻⁶差で一致しました。尤度実装の独立一致は確認しましたが、両側識別gateは不合格です。</p>
-          <p><strong>両側profile screenの再設計:</strong> 区間幅の1・2・4倍の広いsource scaleをprofileし、95%尤度比域に残るfitを停止させました。完全未使用の別母数・別seed holdoutで、破局的逸脱の検出は307/446から436/446（97.8%）へ改善し、中央99%保持480試行でwarningは0でした。ただし難条件の正常域fitも1,010件停止し、10件は未検出です。選択後dataだけでは狭い母分布とまれな選択標本を常に区別できないため、閾値を後付けせずdesign metadataを次のgateとします。</p>
-          <p><strong>選別人数を使う次のgate:</strong> 選別前総数と選択数を加えたselection-count likelihoodを、校正・完全未使用holdoutの計2,880試行で比較しました。条件付き解析のfit失敗174・193件、破局的逸脱463・446件に対し、人数情報を使うfitは両matrixとも失敗0・破局的逸脱0でした。ただしWaldの<code>mu</code> coverageは73.96%・73.54%に留まりました。中央10%と非対称50%を各80反復した追加pilotは全480試行でprofile_okとなり、中央10%の<code>mu</code> coverageはWald 38.75%〜50.00%からprofile 93.75%〜95.00%へ回復しました。人数情報は同定を改善しますが、対称で強い選択には非線形な区間法も必要です。</p>
-          <p><strong>model misspecification gate:</strong> 中央10%選択・選別前4,000件を各80反復し、潜在分布family、境界、人数を別々に誤指定しました。LogNormalをNormalとしてfitすると選択率は一致しても、存在しない負値へ平均15.56%を予測し、95%分位点は真値の47.06%でした。TDist(3)の99%分位点も52.07%へ過小評価しました。Normal dataでも境界幅の2倍誤記録でscaleは正しいmetadata fitの1.9745倍、総数の−20%／＋20%誤記録で0.8288倍／1.1589倍へ変化しました。明白な矛盾は入力で停止し、もっともらしい誤記録は感度分析へ残します。</p>
-          <p><strong>区間report gate:</strong> 選別前cohort全体を再生成するparametric bootstrapとprofile・Waldを同じ結果へまとめ、未解決statusと成功率を保持しました。各80 outer反復の別seed confirmationで、中央10%の<code>mu</code> coverageはWald 42.50%・43.75%に対しprofile 95.00%・93.75%、bootstrap 93.75%・91.25%でした。一方bootstrapの<code>sigma</code> coverageは61.25%・71.25%に留まりました。計算成功100%でも校正を保証しないため、<code>automatic_interval = nothing</code>を維持します。</p>
-          <p><strong>教材化の進捗:</strong> 400人から43人を選ぶ具体例、100人中10人の手計算、条件付き密度と人数項の相殺、固定seedのJulia反例、Wald・profile・bootstrapの比較、family・metadata誤指定、未解決status、観測契約、用語集、ヒント付き7問を研究用教材ドラフトへまとめました。31セルの研究用Pluto Notebookへ、観測契約の編集、人数なし／ありfit、三方式の区間、二つの未解決status、LogNormal support反例を接続し、通常Julia実行とPluto本体でerror 0を確認しました。さらに検索・教材catalog非掲載の参加者向けReact previewへ、入力表、fit・区間表、誤りcodeごとの理由と次の行動を移しました。固定合成fixtureだけを配布し、入力保存・telemetry・公開計算APIなしの独立production entryをChromiumで検証します。共有URLは<a href="./validation/p2-likelihood/ui-preview.html">参加者向けP2研究preview</a>です。</p>
-          <p><strong>結果I/O gate:</strong> JuliaとWebの交換形式を<code>learning-julia.p2.selection-count-report</code> version <code>1.0.0</code>として固定しました。JSONは階層、CSVは3状態×3方法×2parameterの18行で保存し、profile／bootstrap未解決4行を<code>null</code>／<code>NA</code>のまま保持します。fit時N=400と意図的失敗例のbootstrap再生成N=10を別fieldへ残し、SHA-256、上書き拒否、Julia読戻し、JavaScript側のversion・意味検査を通しました。</p>
-          <p><strong>研究API境界gate:</strong> 人数だけでは推定できないため、N・m・事前境界に加えて固定seedの合成選択値43件と観測仮定を送るrequest v1、既存reportを包むresponse envelope v1を分離しました。同一origin POST、120秒timeout、1 MiB上限、API/report版header、request ID、本文SHA-256、Julia・Manifest provenance、401／403／406・426／429／5xxの別statusをJulia core 32検査・Web 18検査・Chromiumで確認しました。さらにHTTP.jl 2.0.0で<code>127.0.0.1</code>限定serverを作り、15分のHttpOnly／SameSite=Strict session、CSRF、exact Origin、Fetch Metadata header必須、3回/60秒、header 32 KiB、同時計算1件をfit前に検査します。checked-in合成requestのexact SHA以外は拒否し、別Julia workerを120秒でkill可能にしました。actual HTTP 55検査とbrowser→Vite proxy→server→worker E2Eを通しましたが、production identityやpublic endpointではありません。version registryは<code>local_research_only</code>かつpublic <code>available = false</code>とし、公開後に後継版を出す場合の最低180日重複提供を定めました。</p>
-          <p><strong>依存・install時間:</strong> 数値4依存、結果I/OのCSV.jl・JSON3.jl、local serverのHTTP.jl 2.0.0をP2環境へ隔離し、直接依存7、Manifest 96項目となりました。CSV.jlは公開Notebook環境でも既存利用ですが、JSON3.jl・HTTP.jlはP2専用で、公開Web runtimeの依存は増やしていません。空の一時depotでの取得＋precompileはこの検証機で98.8秒・250.1MB（HTTP追加前から+2.4秒・+44.1MB）でした。研究Notebookとlocal APIだけが共有P2環境を明示的にactivateし、CIも隔離環境を使います。</p>
-          <p><strong>初学者利用者テスト準備gate:</strong> GOV.UKとW3Cの一次資料を基に、<code>N / m / N-m</code>、未測定、条件付きfitとの差、未解決区間、family scopeを扱う5つの非誘導taskと0／1／2 teach-back rubricを固定しました。別参加者4〜8人ずつのformative／confirmation round、累計8人以上、critical 2 taskのscore 2を100%、他taskの独立完了・score 2を75%以上と事前指定しました。private個票とrepository-safe集約をschema v1で分け、録音・実データ・telemetryなし、直接識別子・逐語録なし、実個票をrepository／Dropboxへ置かない境界を59検査で確認しました。ただし実参加者記録は0件であり、<code>PROTOCOL_READY</code>を利用者テスト完了とは扱いません。</p>
-          <p><strong>公開教材への昇格前に残る課題:</strong> 外部検証、独立engine照合、両側の広域profile holdout、選別人数を使う尤度比較、family・metadata誤指定stress、profile／bootstrap統合report、研究Notebook、参加者向けWeb UI preview、versioned status schema、JSON／CSV結果書出し、API transport、loopback session／CSRF・rate limit・bounded body・killable worker、利用者テストprotocolは実施済みです。静的previewの共有と教材・serviceの公開を区別し、practice後に実参加者のformative／confirmation roundを完了します。Normal専用scope、production identity、TLS＋Secure cookie、OS/containerのCPU・memory quota、監査済み非記録log、監視、実データの利用目的・保持・削除・同意、配布依存を固定するまで教材catalogや公開推定serviceへ昇格させません。<code>PASS</code>は既知の成功と失敗の境界が再現できた意味です。</p>
-          <div class="chips"><code>P2_LIKELIHOOD_CHECK_PASS</code><code>P2_LIKELIHOOD_STRESS_CHECK_PASS</code><code>P2_IDENTIFICATION_PROFILE_CHECK_PASS</code><code>P2_GENERALIZATION_ENGINE_CHECK_PASS</code><code>P2_TWO_SIDED_IDENTIFICATION_CHECK_PASS</code><code>P2_SELECTION_COUNT_CHECK_PASS</code><code>P2_SELECTION_COUNT_ROBUSTNESS_CHECK_PASS</code><code>P2_SELECTION_COUNT_INTERVAL_CHECK_PASS</code><code>P2_SELECTION_COUNT_NOTEBOOK_EXEC_PASS</code><code>P2_SELECTION_COUNT_UI_PREVIEW_PASS</code><code>P2_SELECTION_COUNT_REPORT_IO_CHECK_PASS</code><code>P2_SELECTION_COUNT_API_BOUNDARY_CHECK_PASS</code><code>P2_SELECTION_COUNT_LOCAL_SERVER_CHECK_PASS</code><code>P2_LEARNER_USABILITY_PROTOCOL_CHECK_PASS</code><code>P2_PARTICIPANT_PREVIEW_BUILD_PASS</code><code>PARTICIPANT_PREVIEW_PUBLIC</code><code>NOINDEX</code><code>NO_TELEMETRY</code><code>USABILITY_PROTOCOL_READY</code><code>ACTUAL_PARTICIPANT_RECORDS_0</code><code>SCHEMA_V1</code><code>JSON_CSV_ROUND_TRIP</code><code>REQUEST_SHA256</code><code>SAME_ORIGIN_ONLY</code><code>LOOPBACK_ONLY</code><code>SYNTHETIC_SHA_ONLY</code><code>KILLABLE_WORKER</code><code>TEACHING_DRAFT</code><code>RESEARCH_NOTEBOOK</code><code>UNLISTED_UI_PREVIEW</code><code>public endpoint not deployed</code><code>research only</code></div>
-        </article>
-        <article class="lesson" data-strategy-horizon="later">
-          <span class="lnum">LATER / P3</span>
-          <h3>大規模dataへの拡張は必要性から始める</h3>
-          <p><strong>候補:</strong> <code>CSV.Rows</code>／<code>CSV.Chunks</code>、partitioned Arrowを評価します。R・Stan連携は小さな受け渡し契約として公開済みで、個別packageの追加は利用例がある場合に限ります。</p>
-          <p><strong>着手条件:</strong> 全件materializeが実際の教材fixtureでmemory bottleneckになること。少なくとも2つの利用例か再現可能benchmarkを要求します。</p>
-          <p><strong>公開条件:</strong> 小規模dataで同値な基準結果、schema・欠測・カテゴリ・順序の往復、通常経路を保つfallbackを用意します。</p>
-          <div class="chips"><code>evidence-triggered</code><code>streaming</code><code>fallback</code></div>
-        </article>
-        <article class="lesson" data-strategy-horizon="hold">
-          <span class="lnum">HOLD</span>
-          <h3>自動化が理解を追い越す項目は保留する</h3>
-          <p><strong>保留:</strong> 混合分布の自動推定、component数の自動選択、外部serviceへの学習履歴送信、単一例のためだけの重い依存追加は現在のscopeに入れません。</p>
-          <p><strong>再検討条件:</strong> 識別不能性・label switching・モデル比較の不確かさを説明でき、公式に維持された実装と回復試験を用意できること。privacyを弱める変更は、教育上の便益と明示的同意の設計がない限り採用しません。</p>
-          <p><strong>原則:</strong> 「できる」だけでは追加せず、学習者が仮定、失敗条件、結果の限界を説明できるところまでを一単位にします。</p>
-          <div class="chips"><code>scope control</code><code>identifiability</code><code>privacy</code><code>dependency budget</code></div>
-        </article>
-      </div>
-      <div class="plan-gate">
-        <h3>候補を公開教材へ昇格させる5つの問い</h3>
-        <ol>
-          <li><strong>学習課題:</strong> 誰の、どの分析上の詰まりを解消し、既存教材のどこから接続するか。</li>
-          <li><strong>概念境界:</strong> 何を扱い、何を扱わず、どの誤解を反例で壊すか。</li>
-          <li><strong>技術境界:</strong> 公式stable docs、互換version、依存・install・runtimeのcostを説明できるか。</li>
-          <li><strong>検証境界:</strong> 正常系、意図的失敗、parameter recoveryまたはround tripを独立実行できるか。</li>
-          <li><strong>撤退可能性:</strong> 新packageや外部engineが使えなくても、本編の学習経路と既存成果物を壊さないか。</li>
-        </ol>
-        <p><strong>見直しの契機:</strong> Julia minor更新、主要package更新、教材追加、再現不能報告のたびに該当gateを再実行します。ロードマップの状態変更は、実装と検証が揃った同じ差分で行います。</p>
-      </div>
-    </section>
 
   </div>
 
