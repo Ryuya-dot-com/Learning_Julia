@@ -439,7 +439,7 @@ export const STARTER_RECIPES = [
   {
     id: "csv-summary-table",
     title: "1. CSV読込・欠測点検・群別要約とMarkdown表出力",
-    subtitle: "生データを壊さず読み込み、除外件数と要約表を同時に出力する最小構成",
+    subtitle: "data/raw/rt_trials.csv（cond 列とミリ秒単位の rt 列）から除外件数と要約表を出力します。",
     filename: "starter_01_csv_summary.jl",
     pkgCmd: "pkg> add CSV DataFrames",
     lessonId: "daily-workflow-tools",
@@ -454,24 +454,30 @@ export const STARTER_RECIPES = [
 
 # 1. スキーマと欠損表現を明示して読み込む
 raw_path = joinpath(@__DIR__, "data", "raw", "rt_trials.csv")
-df = CSV.read(raw_path, DataFrame; missingstring = ["", "NA", "null"])
+df = CSV.read(raw_path, DataFrame; missingstring = ["", "NA", "null"],
+              types = Dict(:cond => String, :rt => Float64), strict = true)
 
 # 2. 有効試行の抽出と除外件数の監査
-valid_df = subset(df, :rt => ByRow(x -> 150.0 <= x <= 3000.0); skipmissing = true)
+valid_df = subset(df, :rt => ByRow(x -> !ismissing(x) && 150.0 <= x <= 3000.0),
+                  :cond => ByRow(!ismissing))
+isempty(valid_df) && error("有効な試行がありません")
 println("全行数: ", nrow(df), " / 有効行数: ", nrow(valid_df), " / 除外: ", nrow(df) - nrow(valid_df))
 
 # 3. 条件別の記述統計表を作成して CSV と Markdown の両方へ出力
 summary_df = combine(groupby(valid_df, :cond),
     nrow => :n,
     :rt => mean => :mean_rt,
-    :rt => std  => :sd_rt,
-    :rt => (x -> std(x) / sqrt(length(x))) => :se_rt,
+    :rt => (x -> length(x) > 1 ? std(x) : missing) => :sd_rt,
+    :rt => (x -> length(x) > 1 ? std(x) / sqrt(length(x)) : missing) => :se_rt,
 )
 mkpath(joinpath(@__DIR__, "output"))
 CSV.write(joinpath(@__DIR__, "output", "summary_by_cond.csv"), summary_df)
 
+println("| 条件 | n | 平均 (ms) | SE (ms) |")
+println("| --- | ---: | ---: | ---: |")
 for row in eachrow(summary_df)
-    @printf("| %s | %d | %.1f | %.2f |\n", row.cond, row.n, row.mean_rt, row.se_rt)
+    se = ismissing(row.se_rt) ? "—" : @sprintf("%.2f", row.se_rt)
+    @printf("| %s | %d | %.1f | %s |\\n", row.cond, row.n, row.mean_rt, se)
 end`,
   },
   {
@@ -493,7 +499,8 @@ end`,
 function paired_report(pre::AbstractVector{<:Real}, post::AbstractVector{<:Real})
     @assert length(pre) == length(post) >= 2 "pre と post の長さを揃えてください"
     n = length(pre)
-    diffs = Float64.(post .- pre)
+    # 反応時間など、小さくなるほど改善する指標を想定
+    diffs = Float64.(post) .- Float64.(pre)
     m_diff = mean(diffs)
     se_diff = std(diffs) / sqrt(n)
     tcrit = quantile(TDist(n - 1), 0.975)
@@ -516,8 +523,8 @@ end`,
   },
   {
     id: "glm-link-band",
-    title: "3. ロジスティック回帰・オッズ比・リンク尺度95%予測帯",
-    subtitle: "確率 0 未満や 1 超えへの逸脱を防ぐ、ロジット空間逆変換リボンの定石コード",
+    title: "3. ロジスティック回帰・オッズ比・平均成功確率の95%信頼区間",
+    subtitle: "線形予測子から、各条件での平均成功確率の点ごとの区間を求めます。",
     filename: "starter_03_logistic_glm.jl",
     pkgCmd: "pkg> add DataFrames GLM StatsModels",
     lessonId: "logistic-regression",
@@ -525,10 +532,16 @@ end`,
     relatedLessonIds: ["multiple-regression-ancova", "categorical-outcomes", "ordinal-multinomial-mle"],
     checklist: [
       "参照カテゴリは `DummyCoding(base = ...)` で明示し、辞書順任せにしない",
-      "予測確率の95%信頼帯は線形予測子 `η̂ ± 1.96 SE(η̂)` を `logistic` で逆変換して作る",
+      "平均成功確率の点ごとの95%信頼区間は線形予測子 `η̂ ± 1.96 SE(η̂)` を `logistic` で逆変換して作る",
       "ROC-AUCだけでなく、予測確率ビンごとの実測陽性率（較正）も併せて確認する",
     ],
-    code: `using DataFrames, GLM, LinearAlgebra, Statistics
+    code: `using DataFrames, GLM, LinearAlgebra, Statistics, Random
+
+# 動作確認用の合成データ。手元の分析では df と new_df を置き換える
+rng = Xoshiro(211)
+df = DataFrame(hit = rand(rng, 0:1, 200), x = randn(rng, 200),
+               cond = repeat(["control", "treatment"], 100))
+new_df = crossjoin(DataFrame(x = -2:0.5:2), DataFrame(cond = ["control", "treatment"]))
 
 logistic(z::Real) = z >= 0 ? 1.0 / (1.0 + exp(-z)) : exp(z) / (1.0 + exp(z))
 
@@ -538,19 +551,20 @@ m = glm(@formula(hit ~ 1 + x + cond), df, Binomial(), LogitLink();
 println(coeftable(m))
 println("オッズ比: ", round.(exp.(coef(m)); digits = 3))
 
-# 新しいグリッド new_df に対するリンク尺度95%予測帯
-X_new = modelmatrix(m.mf, new_df)
+# 学習時と同じ符号化で平均成功確率の点ごとの95%信頼区間を計算
+X_new = modelmatrix(m.mf; data = new_df)
 eta_hat = X_new * coef(m)
 se_eta  = [sqrt(dot(@view(X_new[i, :]), vcov(m) * @view(X_new[i, :]))) for i in axes(X_new, 1)]
 pred_band = DataFrame(
     p_hat  = logistic.(eta_hat),
     p_low  = logistic.(eta_hat .- 1.96 .* se_eta),
     p_high = logistic.(eta_hat .+ 1.96 .* se_eta),
-)`,
+)
+println(hcat(new_df, pred_band))`,
   },
   {
     id: "lmm-crossed-effects",
-    title: "4. 混合効果モデル（LMM / GLMM）と特異適合・尤度比比較",
+    title: "4. 線形混合モデルの特異適合と固定効果の尤度比比較",
     subtitle: "参加者×刺激の交差ランダム効果と issingular 診断を含む再現テンプレート",
     filename: "starter_04_mixed_models.jl",
     pkgCmd: "pkg> add DataFrames MixedModels",
@@ -562,11 +576,22 @@ pred_band = DataFrame(
       "固定効果構造を尤度比検定 `MixedModels.likelihoodratiotest` で比べる際は `REML = false` に統一する",
       "固定効果の係数だけでなく `VarCorr(m)` の分散成分・相関も論文へ報告する",
     ],
-    code: `using DataFrames, MixedModels
+    code: `using DataFrames, MixedModels, Random
+
+# 参加者と項目が交差する合成データ。分析時は df を置き換える
+rng = Xoshiro(212)
+df = crossjoin(DataFrame(subj = string.(1:30)), DataFrame(item = string.(1:12)),
+               DataFrame(cond = ["control", "treatment"]))
+subject_id = parse.(Int, df.subj)
+intercepts = (0.2 .* randn(rng, 30))[subject_id]
+slopes = (0.1 .* randn(rng, 30))[subject_id]
+items = (0.1 .* randn(rng, 12))[parse.(Int, df.item)]
+df.log_rt = 6 .+ intercepts .+ items .+ (slopes .- 0.1) .* (df.cond .== "treatment") .+
+            0.2 .* randn(rng, nrow(df))
 
 # 1. 最大ランダム構造と縮約モデルの当てはめ (固定効果比較のため ML: REML = false)
 f_max = @formula(log_rt ~ 1 + cond + (1 + cond | subj) + (1 | item))
-f_red = @formula(log_rt ~ 1 + cond + (1 | subj) + (1 | item))
+f_red = @formula(log_rt ~ 1 + (1 + cond | subj) + (1 | item))
 
 m_max = fit(MixedModel, f_max, df; REML = false)
 m_red = fit(MixedModel, f_red, df; REML = false)
@@ -580,7 +605,7 @@ println(MixedModels.likelihoodratiotest(m_red, m_max))`,
     title: "5. CairoMakie 複合パネル論文図（軸連動・発散配色・PDF保存）",
     subtitle: "学術誌2段組幅（7 inch = 504 pt）に合わせたベクター図の組版テンプレート",
     filename: "starter_05_publication_figure.jl",
-    pkgCmd: "pkg> add CairoMakie AlgebraOfGraphics",
+    pkgCmd: "pkg> add CairoMakie",
     lessonId: "makie-aog-multifacet",
     lessonTitle: "多次元・反復データの可視化設計：MakieレイアウトとAlgebraOfGraphics",
     relatedLessonIds: ["exploratory-visualization", "uncertainty-visualization"],
@@ -592,11 +617,21 @@ println(MixedModels.likelihoodratiotest(m_red, m_max))`,
     code: `using CairoMakie, Statistics
 
 # 1 pt = 1/72 inch: 504 × 250 pt は約 7.0 × 3.5 inch の2段組論文図サイズ
-fig = Figure(size = (504, 250), fontsize = 10.5)
-ax_a = Axis(fig[1, 1], xlabel = "条件", ylabel = "反応時間 (ms)", title = "個人別変化と平均")
+# 日本語書体のパスを環境変数 JULIA_JP_FONT でも指定できます
+candidates = [
+    get(ENV, "JULIA_JP_FONT", ""),
+    "/System/Library/Fonts/ヒラギノ角ゴシック W3.ttc",
+    joinpath(get(ENV, "WINDIR", "C:/Windows"), "Fonts", "YuGothM.ttc"),
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+]
+idx = findfirst(isfile, candidates)
+isnothing(idx) && error("日本語フォントのファイルパスを JULIA_JP_FONT に指定してください")
+jp = candidates[idx]
+fig = Figure(size = (504, 250), fontsize = 10.5, fonts = (regular = jp, bold = jp))
+ax_a = Axis(fig[1, 1], xlabel = "条件", ylabel = "反応時間 (ms)", title = "条件別の平均と区間")
 ax_b = Axis(fig[1, 2], xlabel = "列カテゴリ", ylabel = "行カテゴリ", title = "標準化残差マップ")
 
-# パネルA: 生データ + 区間 (例: x_pos, y_est, y_lo, y_hi)
+# パネルA: 平均 + 区間 (例: x_pos, y_est, y_lo, y_hi)
 rangebars!(ax_a, [1, 2], [492.0, 474.0], [516.0, 498.0]; color = :black, linewidth = 2)
 scatter!(ax_a, [1, 2], [504.0, 486.0]; color = :steelblue, markersize = 9)
 ax_a.xticks = ([1, 2], ["統制", "介入"])
@@ -609,19 +644,19 @@ Colorbar(fig[1, 3], hm; label = "標準化残差")
 
 Label(fig[1, 1, TopLeft()], "A", fontsize = 13, font = :bold, padding = (0, 6, 4, 0))
 Label(fig[1, 2, TopLeft()], "B", fontsize = 13, font = :bold, padding = (0, 6, 4, 0))
-save("fig1_publication.pdf", fig)`,
+save("fig1_publication.pdf", fig; pt_per_unit = 1)`,
   },
   {
     id: "parallel-power-sim",
     title: "6. スレッド並列モンテカルロ検出力シミュレーション",
-    subtitle: "スレッド数が変わっても結果が1ビットもズレない試行別シード設計",
+    subtitle: "Distributions.jl を追加してから実行します。同じ環境で反復ごとの乱数列を固定します。",
     filename: "starter_06_parallel_power.jl",
     pkgCmd: "julia --threads=auto --project=. starter_06_parallel_power.jl",
     lessonId: "parallel-monte-carlo",
     lessonTitle: "並列モンテカルロと乱数設計",
     relatedLessonIds: ["randomness-reproducibility", "monte-carlo", "power-design", "type-stability-allocation"],
     checklist: [
-      "共有RNGを複数スレッドから呼ばず、試行番号 `i` から `Xoshiro(seed, i)` を決定論的に作る",
+      "共有RNGを複数スレッドから呼ばず、試行番号 `i` から `Xoshiro(UInt64[seed, i])` を決定論的に作る",
       "`push!` ではなく事前確保配列 `pvals = Vector{Float64}(undef, n_sims)` の `pvals[i]` へ書き込む",
       "検出力の推定値には必ずモンテカルロ標準誤差 `MCSE = sqrt(p * (1 - p) / n_sims)` を添える",
     ],
@@ -632,7 +667,7 @@ function simulate_power(; n_per_group = 36, effect_d = 0.5, n_sims = 5000, maste
     pvals = Vector{Float64}(undef, n_sims)
     t_dist = TDist(2 * n_per_group - 2)
     Threads.@threads for i in 1:n_sims
-        rng = Xoshiro(master_seed, i) # スレッド数に依存しない試行固有RNG
+        rng = Xoshiro(UInt64[master_seed, i]) # スレッド数に依存しない試行固有RNG
         g1 = randn(rng, n_per_group)
         g2 = effect_d .+ randn(rng, n_per_group)
         sp = sqrt(0.5 * (var(g1) + var(g2)))
@@ -708,7 +743,7 @@ function clean_rt_summary(xs; min_ms = 150.0, max_ms = 3000.0)
     valid = [Float64(x) for x in skipmissing(xs) if min_ms <= x <= max_ms]
     isempty(valid) && throw(ArgumentError("有効な試行が0件です"))
     m = mean(valid)
-    se = length(valid) > 1 ? std(valid) / sqrt(length(valid)) : 0.0
+    se = length(valid) > 1 ? std(valid) / sqrt(length(valid)) : missing
     return (n = length(valid), mean = m, se = se)
 end
 
@@ -718,13 +753,14 @@ end
     @test isapprox(res.mean, 505.0; atol = 1e-10)
     @test isapprox(res.se, std([480.0, 520.0, 530.0, 490.0]) / 2.0; atol = 1e-10)
     # 異常入力で黙って NaN を返さず、意図した例外で止まることも検査する
+    @test ismissing(clean_rt_summary([missing, 220.0]).se)
     @test_throws ArgumentError clean_rt_summary([missing, 80, 5000])
 end`,
   },
   {
     id: "leaky-vs-clean-cv",
-    title: "9. リークのない K-Fold 交差検証と リッジ／Lasso 正則化比較",
-    subtitle: "標準化・変数選択を各foldの訓練データ内だけに閉じ込める純Julia検証テンプレート",
+    title: "9. リッジ回帰の K-Fold 交差検証",
+    subtitle: "各foldの訓練データで標準化し、指定したλの予測誤差を評価します。",
     filename: "starter_09_leaky_vs_clean_cv.jl",
     pkgCmd: "julia --startup-file=no --project=. starter_09_leaky_vs_clean_cv.jl",
     lessonId: "regularization-trees-cv",
@@ -739,6 +775,8 @@ end`,
 
 function kfold_ridge_rmse(X::Matrix{Float64}, y::Vector{Float64}; k = 5, lambda = 1.0, seed = 42)
     n, p = size(X)
+    length(y) == n || throw(DimensionMismatch("X と y の行数をそろえてください"))
+    2 <= k <= n && n - cld(n, k) >= 2 || throw(ArgumentError("各訓練集合に2行以上必要です"))
     perm = randperm(Xoshiro(seed), n)
     fold_sizes = [div(n, k) + (f <= mod(n, k) ? 1 : 0) for f in 1:k]
     rmses = zeros(Float64, k)
@@ -786,25 +824,31 @@ function write_verified_contract(path::AbstractString, df::DataFrame; required_c
         hasproperty(df, col) || throw(ArgumentError("必須列が不足しています: $(col)"))
         vals = df[!, col]
         any(ismissing, vals) && throw(ArgumentError("列 $(col) に missing が残っています"))
-        if eltype(vals) <: AbstractFloat && !all(isfinite, vals)
+        if any(v -> v isa Number && !isfinite(v), vals)
             throw(ArgumentError("列 $(col) に NaN または Inf が含まれています"))
         end
     end
 
-    # 2. CSV書き出しと SHA-256 ハッシュ計算
+    # 2. ID の先頭ゼロを保つため、文字列列も含め読込型を明示
+    types = Dict(name => Base.nonmissingtype(eltype(df[!, name])) for name in names(df))
+    all(isconcretetype, values(types)) || throw(ArgumentError("列ごとに具体的な型を指定してください"))
     CSV.write(path, df)
-    digest = bytes2hex(open(sha256, path))
 
-    # 3. 再読込して行数・列名が一致することを往復確認
-    roundtrip = CSV.read(path, DataFrame)
-    @assert size(roundtrip) == size(df) "往復読込で行数・列数が変化しました"
-    return (path = path, nrow = nrow(df), ncol = ncol(df), sha256 = digest)
+    # 3. 同じスキーマを相手側でも用いて照合する。ハッシュはファイル自体の検査用
+    back = CSV.read(path, DataFrame; types = types, strict = true)
+    names(back) == names(df) && size(back) == size(df) || error("列名・列順・行数の不一致")
+    for name in names(df)
+        Base.nonmissingtype(eltype(back[!, name])) == types[name] || error("列型の不一致: $name")
+        isequal(back[!, name], df[!, name]) || error("値の不一致: $name")
+    end
+    return (path = path, nrow = nrow(df), ncol = ncol(df), types = types,
+            sha256 = bytes2hex(open(sha256, path)))
 end`,
   },
 ];
 
 // 「なぜJulia？」対話プロット用の所要時間・割当モデル定義
-// ※ 特定言語を貶める極端な数値ではなく、C/BLAS同等ケースやTTFXの逆転現象も正直に再現する構造モデル:
+// パラメータは初回コストと反復コストを比較するための仮定値。
 //    累積時間 T(k) = 初回起動・JITコンパイル定数 + k × 1実行あたり計算時間
 export const WHY_JULIA_SCALES = [
   { label: "小規模 (1千)", factor: 1, elements: 1000 },
@@ -819,7 +863,7 @@ export const WHY_JULIA_WORKLOADS = [
     label: "① 独自モデルの逐次反復（DDM・MCMC・検出力計算）",
     shortLabel: "独自モデルの逐次ループ",
     summary:
-      "前の時点の状態に次が依存する手書きループは単純な行列積にまとめられません。動的ループは規模に比例して急増しますが、Juliaは機械語へコンパイルされるため、常駐REPL（Revise）なら2回目以降は一瞬で終わります。",
+      "前の時点の状態に次が依存する手書きループは単純な行列積にまとめられません。この例ではJuliaのループをコンパイルした後の1回あたりの時間を短く設定しています。同じREPLで繰り返す場合と毎回再起動する場合を比べてみましょう。",
     verdictKind: "julia-win",
     dynInit: 0.2,
     dynPerUnit: 0.42,
@@ -834,7 +878,7 @@ export const WHY_JULIA_WORKLOADS = [
     label: "② 5段階の数式配列変換（ガウス重み・対数尤度チェイン）",
     shortLabel: "数式チェインとドット融合",
     summary:
-      "非融合のベクトル演算は演算子のたびに巨大な一時配列を確保してメモリ帯域を消費します。Juliaの `@.` ドット融合は式全体を1回のループにまとめるため、事前確保配列への書き込みなら一時割当 0 B で高速に回ります。",
+      "この例では、要素ごとの計算に一時配列を5本使う場合と、Juliaの `@.` で演算を融合して事前に用意した配列に書き込む場合（一時配列0本）を比較します。",
     verdictKind: "fusion-win",
     dynInit: 0.2,
     dynPerUnit: 0.09,
@@ -849,7 +893,7 @@ export const WHY_JULIA_WORKLOADS = [
     label: "③ 既存C/BLAS関数の1回呼び出し（行列積・標準回帰）",
     shortLabel: "既存C/BLAS呼び出し（同等）",
     summary:
-      "【誠実な比較】既存の行列積や標準GLMを呼ぶだけなら、RもPython（NumPy）もJuliaも裏側で同じC/Fortran製BLASを呼ぶため1回あたりの計算速度はほぼ同じです。無理に書き直さず慣れた資産やRCall・PythonCall連携を活かせる場面です。",
+      "同じBLASを呼ぶ行列積を想定し、1回あたりの時間を近い値に設定しています。実際の比較では、ライブラリの種類・スレッド数・データの受け渡しも確認しましょう。",
     verdictKind: "parity",
     dynInit: 0.2,
     dynPerUnit: 0.025,

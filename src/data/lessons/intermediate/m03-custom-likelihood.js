@@ -43,12 +43,13 @@ println(round(mean(obs_t[.!cens_flag]), digits = 1)) # ② 遅い試行を捨て
       t: "制約なしパラメータ η = log(θ) と自動微分（Dual数）",
       b: [
         "スケール `θ` は正の値しか取れません。最適化の途中で探索点が `θ <= 0` へ踏み込むと `log(θ)` が `DomainError` になります。そこで `η = log(θ)`（すなわち `θ = exp(η)`）と変換すれば、`η` はマイナス無限大からプラス無限大まで自由に動けます。",
-        "さらにJuliaでは、「値 `val` と微分係数 `der` をペアにした二重数 `Dual <: Real`」に四則演算と `exp`・`log` を定義するだけで、書いたそのままのJulia関数から丸め誤差のない正確な1階微分が得られます（実務で広く使われる `ForwardDiff.jl` の基本原理です）。",
+        "さらにJuliaでは、「値 `val` と微分係数 `der` をペアにした二重数 `Dual <: Real`」に四則演算と `exp`・`log` を定義するだけで、書いたそのままのJulia関数から差分の刻み幅を使わずに浮動小数点の精度で1階微分が得られます（実務で広く使われる `ForwardDiff.jl` の基本原理です）。",
       ],
       code: `struct Dual <: Real
     val::Float64
     der::Float64
 end
+Dual(x::Real) = Dual(Float64(x), 0.0)
 Base.promote_rule(::Type{Dual}, ::Type{<:Real}) = Dual
 Base.convert(::Type{Dual}, x::Real) = Dual(Float64(x), 0.0)
 Base.convert(::Type{Dual}, x::Dual) = x
@@ -59,6 +60,13 @@ Base.:*(a::Dual, b::Dual) = Dual(a.val * b.val, a.der * b.val + a.val * b.der)
 Base.:/(a::Dual, b::Dual) = Dual(a.val / b.val, (a.der * b.val - a.val * b.der) / b.val^2)
 Base.exp(a::Dual) = (e = exp(a.val); Dual(e, e * a.der))
 Base.log(a::Dual) = Dual(log(a.val), a.der / a.val)
+
+# 次の順序ロジットで使う分岐や max は、値で比較する
+Base.isless(a::Dual, b::Dual) = isless(a.val, b.val)
+Base.:<(a::Dual, b::Dual) = a.val < b.val
+Base.:<=(a::Dual, b::Dual) = a.val <= b.val
+Base.:(==)(a::Dual, b::Dual) = a.val == b.val
+Base.isfinite(a::Dual) = isfinite(a.val)
 
 # 観測 k 件は -log(θ) - t/θ、右打切りは -t/θ → 合計は -k*η - sum(t)/exp(η)
 function censored_exp_loglik_eta(eta::Real, times, is_censored)

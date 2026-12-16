@@ -31,15 +31,15 @@ function simple_ca(N::AbstractMatrix{<:Real})
               share = eig ./ sum(eig), row_coord, col_coord, row_ctr, row_cos2)
 end
 
-# 4つの研究領域 × 4つの主要手法のクロス集計表 (n = 400)
+# 4つの研究領域 × 4つの主要手法のクロス集計表 (n = 320)
 ca_tab = [48 14 8 10; 12 44 16 8; 8 18 46 18; 12 4 10 44]
 res = simple_ca(ca_tab)
 println((inertia = round(res.inertia, digits = 4), chi2 = round(res.chi2, digits = 2),
          share_2d = round(sum(res.share[1:2]), digits = 3),
          cos2_2d = round.(vec(sum(res.row_cos2[:, 1:2]; dims = 2)), digits = 3)))`,
-      out: `(inertia = 0.5762, chi2 = 230.48, share_2d = 0.847, cos2_2d = [0.955, 0.73, 0.685, 0.932])`,
+      out: `(inertia = 0.5762, chi2 = 184.37, share_2d = 0.847, cos2_2d = [0.955, 0.73, 0.685, 0.932])`,
       a: [
-        "総慣性 `0.5762` に `n = 400` を掛けた `230.48` が Pearson の `χ²` と完全一致し、上位2軸だけで独立性からのずれ（慣性）の **`84.7%`** を表現できています。各行の2次元 `cos²`（`0.685〜0.955`）を確認すれば、「どの行プロファイルがこの2次元平面上で忠実に表現されているか」を取り違えずに読めます。",
+        "行和は80、80、90、70で、合計は `n = 320` です。丸める前の総慣性にこの総度数を掛けると、Pearson の `χ²` は小数第2位までで `184.37` になります。上位2軸だけで独立性からのずれ（慣性）の **`84.7%`** を表現できています。各行の2次元 `cos²`（`0.685〜0.955`）を確認すれば、「どの行プロファイルがこの2次元平面上で忠実に表現されているか」を取り違えずに読めます。",
       ],
     },
     {
@@ -180,7 +180,7 @@ println(mca_bootstrap_procrustes(Z_mca, 5))`,
       ],
       ans: 0,
       why: "`S` の各要素は `(p_ij - r_i c_j) / √(r_i c_j)` なので、全要素の二乗和 `sum(abs2, S)` は `Σ (O_ij - E_ij)² / (n E_ij) = χ² / n` に厳密に一致し、特異値の二乗和はその直交分解になります。",
-      hint: "1ページ目で `inertia = 0.5762` に `n = 400` を掛けると `chi2 = 230.48` と完全一致したことを確認しましょう。",
+      hint: "1ページ目の `res.chi2 = n * res.inertia` の関係を、丸める前の値で確認しましょう。",
     },
     {
       k: "fill",
@@ -188,7 +188,7 @@ println(mca_bootstrap_procrustes(Z_mca, 5))`,
       code: `S = Dr_inv * (P .- r * c') * Dc_inv
 F = 〔?〕(S)
 eig = F.S[1:K] .^ 2`,
-      accept: ["svd", "linearalgebra.svd"],
+      accept: ["svd", "LinearAlgebra.svd"],
       show: "svd",
       why: "`svd(S)` は `S = U * Diagonal(S_vals) * Vt` の特異値分解を計算し、特異値の2乗 `F.S .^ 2` が各主軸の主慣性（固有値）になります。",
       hint: "Singular Value Decomposition の頭文字3文字です。",
