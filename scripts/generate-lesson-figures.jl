@@ -1632,7 +1632,7 @@ end
 # ============================================================
 function gen_why_julia_two_language()
     io = IOBuffer()
-    print(io, svg_header(760, 305, "二言語問題の解消とJuliaが得意な計算領域"))
+    print(io, svg_header(760, 305, "二言語問題の概念図と所要時間の仮定例"))
 
     # 左パネル: 書きやすさ × 手書きループ速度の2次元マップ
     bL = PlotBox(68.0, 38.0, 290.0, 212.0, 0.0, 10.0, 0.0, 10.0)
@@ -1676,33 +1676,33 @@ function gen_why_julia_two_language()
     println(io, """  <text x="$(f1(cx_jl - 18))" y="$(f1(cy_jl - 15))" fill="$C_GREEN" font-size="12.5" font-weight="700" font-family="$FONT_JP">Julia</text>""")
     println(io, """  <text x="$(f1(rx_sw + 8))" y="$(f1(py(bL, 6.65)))" fill="#5A3B6E" font-size="9.8" font-weight="700" font-family="$FONT_JP">短く書けて、そのまま機械語へ!</text>""")
 
-    # 右パネル: どんな計算で差がつくか（誠実な2場面比較）
+    # 右パネル: 時間比の例。各場面でJuliaを1と仮定し、1単位を32pxとする
     rx0, ry0, rw, rh = 398.0, 38.0, 338.0, 212.0
-    println(io, """  <text x="$(f1(rx0 + rw / 2))" y="$(f1(ry0 - 10))" text-anchor="middle" fill="$C_INK" font-size="13" font-weight="700" font-family="$FONT_JP">場面でわかるJuliaの効きどころ</text>""")
+    println(io, """  <text x="$(f1(rx0 + rw / 2))" y="$(f1(ry0 - 10))" text-anchor="middle" fill="$C_INK" font-size="13" font-weight="700" font-family="$FONT_JP">所要時間の比（説明用の仮定値）</text>""")
     println(io, """  <rect x="$(f1(rx0))" y="$(f1(ry0))" width="$(f1(rw))" height="$(f1(rh))" rx="10" fill="#FAF8F4" stroke="$C_AXIS" stroke-width="1.1"/>""")
 
     # 上段: 既存C/BLAS関数の1回呼び出し
-    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 24))" fill="$C_INK" font-size="11.2" font-weight="700" font-family="$FONT_JP">A. 既存の集計・行列計算を1回呼ぶとき</text>""")
-    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 41))" fill="$C_SUB" font-size="9.8" font-family="$FONT_JP">（どの言語も裏側でC/BLASを呼ぶため速さはほぼ同等）</text>""")
+    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 24))" fill="$C_INK" font-size="11.2" font-weight="700" font-family="$FONT_JP">A. 同じ行列計算を1回呼ぶとき</text>""")
+    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 41))" fill="$C_SUB" font-size="9.8" font-family="$FONT_JP">（同じBLASを使い、所要時間が等しいと仮定）</text>""")
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 62))" fill="$C_INK" font-size="10.5" font-family="$FONT_JP">R / Python</text>""")
-    println(io, """  <rect x="$(f1(rx0 + 88))" y="$(f1(ry0 + 51))" width="34" height="14" rx="4" fill="#8A8296"/>""")
-    println(io, """  <text x="$(f1(rx0 + 128))" y="$(f1(ry0 + 62))" fill="$C_SUB" font-size="10" font-family="$FONT_MONO">~0.02 s</text>""")
+    println(io, """  <rect x="$(f1(rx0 + 88))" y="$(f1(ry0 + 51))" width="32" height="14" rx="4" fill="#8A8296"/>""")
+    println(io, """  <text x="$(f1(rx0 + 128))" y="$(f1(ry0 + 62))" fill="$C_SUB" font-size="10" font-family="$FONT_MONO">1</text>""")
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 82))" fill="$C_GREEN" font-size="10.5" font-weight="700" font-family="$FONT_JP">Julia</text>""")
-    println(io, """  <rect x="$(f1(rx0 + 88))" y="$(f1(ry0 + 71))" width="30" height="14" rx="4" fill="$C_GREEN"/>""")
-    println(io, """  <text x="$(f1(rx0 + 124))" y="$(f1(ry0 + 82))" fill="$C_GREEN" font-size="10" font-weight="700" font-family="$FONT_MONO">~0.02 s (同等)</text>""")
+    println(io, """  <rect x="$(f1(rx0 + 88))" y="$(f1(ry0 + 71))" width="32" height="14" rx="4" fill="$C_GREEN"/>""")
+    println(io, """  <text x="$(f1(rx0 + 128))" y="$(f1(ry0 + 82))" fill="$C_GREEN" font-size="10" font-weight="700" font-family="$FONT_MONO">1</text>""")
 
     println(io, """  <line x1="$(f1(rx0 + 14))" y1="$(f1(ry0 + 98))" x2="$(f1(rx0 + rw - 14))" y2="$(f1(ry0 + 98))" stroke="$C_GRID" stroke-width="1.2"/>""")
 
     # 下段: 自分で書く1万回の反復シミュレーション (DDM・ブートストラップ・MCMC)
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 120))" fill="$C_INK" font-size="11.2" font-weight="700" font-family="$FONT_JP">B. 独自のモデルを何万回も反復するとき</text>""")
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 137))" fill="$C_SUB" font-size="9.8" font-family="$FONT_JP">（反応時間DDM・ブートストラップ・検出力計算・MCMC）</text>""")
-    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 160))" fill="$C_RED" font-size="10.5" font-weight="700" font-family="$FONT_JP">純粋なループ</text>""")
+    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 160))" fill="$C_RED" font-size="10.5" font-weight="700" font-family="$FONT_JP">比較用ループ</text>""")
     println(io, """  <rect x="$(f1(rx0 + 88))" y="$(f1(ry0 + 149))" width="224" height="15" rx="4" fill="$C_RED"/>""")
-    println(io, """  <text x="$(f1(rx0 + 94))" y="$(f1(ry0 + 160))" fill="#FFFFFF" font-size="9.8" font-weight="700" font-family="$FONT_JP">数十秒〜数分（1ステップずつ型を解釈）</text>""")
+    println(io, """  <text x="$(f1(rx0 + 94))" y="$(f1(ry0 + 160))" fill="#FFFFFF" font-size="9.8" font-weight="700" font-family="$FONT_JP">7</text>""")
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 184))" fill="$C_GREEN" font-size="10.5" font-weight="700" font-family="$FONT_JP">Juliaループ</text>""")
-    println(io, """  <rect x="$(f1(rx0 + 88))" y="$(f1(ry0 + 173))" width="10" height="15" rx="3" fill="$C_GREEN"/>""")
-    println(io, """  <text x="$(f1(rx0 + 104))" y="$(f1(ry0 + 184))" fill="$C_GREEN" font-size="10.5" font-weight="700" font-family="$FONT_JP">約0.1〜0.3秒！（書き直さず数十倍高速）</text>""")
-    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 203))" fill="$C_SUB" font-size="9.5" font-family="$FONT_JP">※ 初回実行時だけコンパイルに数秒かかります（2回目以降は一瞬）</text>""")
+    println(io, """  <rect x="$(f1(rx0 + 88))" y="$(f1(ry0 + 173))" width="32" height="15" rx="3" fill="$C_GREEN"/>""")
+    println(io, """  <text x="$(f1(rx0 + 128))" y="$(f1(ry0 + 184))" fill="$C_GREEN" font-size="10.5" font-weight="700" font-family="$FONT_JP">1</text>""")
+    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 203))" fill="$C_SUB" font-size="9.5" font-family="$FONT_JP">※ 各場面でJuliaを1とした仮定例。初回のコンパイル時間は除外。</text>""")
 
     println(io, "</svg>")
     write_svg("why-julia-two-language.svg", String(take!(io)))

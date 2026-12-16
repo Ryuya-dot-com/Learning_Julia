@@ -111,7 +111,7 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
           expect(byId.has(id), `${p.id} の lessonId=${id} が存在しない`).toBe(true);
         }
         const filtered = filterLessonsByPath(FULL_LESSONS, p, {});
-        expect(filtered).toHaveLength(p.lessonIds.length);
+        expect(filtered.map((lesson) => lesson.id)).toEqual(p.lessonIds);
       }
     }
 

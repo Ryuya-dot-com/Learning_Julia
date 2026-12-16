@@ -157,7 +157,7 @@ end`,
       code: `for chunk in 〔?〕("huge_log.csv"; ntasks = 4, types = schema)
     # チャンクごとに集計する
 end`,
-      accept: ["csv.chunks"],
+      accept: ["CSV.Chunks"],
       show: "CSV.Chunks",
       why: "`CSV.Chunks` はCSVを複数の塊に分けて読み出すイテレータを返します。`types` でスキーマを固定すれば、途中のチャンクでの型推論の揺れも防げます。",
       hint: "塊（chunk）の複数形が `CSV.` の後ろに続きます（先頭大文字）。",

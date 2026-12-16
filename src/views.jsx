@@ -21,11 +21,10 @@ import { filterLessons, filterLessonsByPath, filterCheats, countCheatRows, filte
    練習問題コンポーネント
    ============================================================ */
 
-function ChoiceEx({ ex, seedKey, solved, onCorrect }) {
+function ChoiceEx({ ex, seedKey, solved, onAnswer }) {
   const [sel, setSel] = useState(solved ? ex.ans : null);
   const [status, setStatus] = useState(solved ? "correct" : "idle");
   const [showHint, setShowHint] = useState(false);
-  const [missed, setMissed] = useState(false); // 一度でも誤答したか(初見クリアの判定用)
   // シードに問題文だけを使うと、同一文面の問題どうしで正解が同じ位置に固定される(監査A3)。
   // レッスンidと問indexを混ぜて、問題ごとに独立した並びにする
   const order = useMemo(() => seededOrder(ex.opts.length, seedKey + ":" + ex.q), [ex, seedKey]);
@@ -35,9 +34,9 @@ function ChoiceEx({ ex, seedKey, solved, onCorrect }) {
     setSel(i);
     if (i === ex.ans) {
       setStatus("correct");
-      onCorrect(!missed);
+      onAnswer(true);
     } else {
-      setMissed(true);
+      onAnswer(false);
       setStatus("wrong");
     }
   };
@@ -93,25 +92,24 @@ function ChoiceEx({ ex, seedKey, solved, onCorrect }) {
   );
 }
 
-function FillEx({ ex, solved, onCorrect }) {
+function FillEx({ ex, solved, onAnswer }) {
   const questionId = useId();
   const [val, setVal] = useState(solved ? ex.show : "");
   const [status, setStatus] = useState(solved ? "correct" : "idle");
   const [showHint, setShowHint] = useState(false);
-  const [missed, setMissed] = useState(false);
 
   const check = () => {
     if (status === "correct") return;
     // NFKC正規化で全角英数・全角記号(＝ など)を半角に写像する。
     // 日本語IMEの学生が全角のまま入力しても正答を受理する(監査A1)
-    const v = val.normalize("NFKC").trim().toLowerCase();
+    const v = val.normalize("NFKC").trim();
     if (!v) return;
     if (ex.accept.includes(v)) {
       setStatus("correct");
       setVal(ex.show);
-      onCorrect(!missed);
+      onAnswer(true);
     } else {
-      setMissed(true);
+      onAnswer(false);
       setStatus("wrong");
     }
   };
@@ -166,12 +164,11 @@ function FillEx({ ex, solved, onCorrect }) {
 
 // tf形式: 3つの記述それぞれに○×を付け、全問正解でクリア(ロードマップ仕様5節)。
 // 判定時は項目別の正誤と解説を必ず開示する。「初見で全問正解」は別フラグで記録する2層設計
-function TfEx({ ex, solved, onCorrect }) {
+function TfEx({ ex, solved, firstTry, onAnswer }) {
   const statementId = useId();
   const [marks, setMarks] = useState(() => (solved ? ex.items.map((it) => it.a) : ex.items.map(() => null)));
   const [checked, setChecked] = useState(solved);
   const [status, setStatus] = useState(solved ? "correct" : "idle");
-  const [missed, setMissed] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
   const setMark = (i, v) => {
@@ -188,9 +185,9 @@ function TfEx({ ex, solved, onCorrect }) {
     setChecked(true);
     if (ex.items.every((it, i) => marks[i] === it.a)) {
       setStatus("correct");
-      onCorrect(!missed);
+      onAnswer(true);
     } else {
-      setMissed(true);
+      onAnswer(false);
       setStatus("wrong");
     }
   };
@@ -264,7 +261,7 @@ function TfEx({ ex, solved, onCorrect }) {
         {status === "correct" && (
           <div className="pop mt-4 rounded-xl p-4" style={{ background: C.greenSoft, border: "1px solid #BFE3B4" }}>
             <p className="text-sm font-bold" style={{ color: C.greenText }}>
-              全問正解です!{!missed && " 初見でパーフェクトでした。"}
+              全問正解です!{firstTry && " 初見でパーフェクトでした。"}
             </p>
           </div>
         )}
@@ -354,7 +351,7 @@ function LessonView({
   onStepChange,
   doneSet,
   firstSet,
-  onSolve,
+  onAnswer,
   onHome,
   onNextLesson,
   hasNext,
@@ -466,21 +463,22 @@ function LessonView({
                 ex={cur.e}
                 seedKey={lesson.id + ":" + cur.i}
                 solved={doneSet.has(cur.i)}
-                onCorrect={(first) => onSolve(cur.i, first)}
+                onAnswer={(correct) => onAnswer(cur.i, correct)}
               />
             ) : cur.e.k === "tf" ? (
               <TfEx
+                firstTry={firstSet.has(cur.i)}
                 key={lesson.id + "-" + cur.i}
                 ex={cur.e}
                 solved={doneSet.has(cur.i)}
-                onCorrect={(first) => onSolve(cur.i, first)}
+                onAnswer={(correct) => onAnswer(cur.i, correct)}
               />
             ) : (
               <FillEx
                 key={lesson.id + "-" + cur.i}
                 ex={cur.e}
                 solved={doneSet.has(cur.i)}
-                onCorrect={(first) => onSolve(cur.i, first)}
+                onAnswer={(correct) => onAnswer(cur.i, correct)}
               />
             )}
             {cur.reviewPage && (
@@ -624,15 +622,10 @@ function LessonView({
    ホーム画面
    ============================================================ */
 
-function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
+function Home({ lessons, progress, activePath, setActivePath, onOpen, onCheat, onToolkit, onReset }) {
   const [query, setQuery] = useState("");
-  const [pathId, setPathId] = useState("all");
   const searchRef = useRef(null);
   const hasQuery = query.trim().length > 0;
-  const activePath = useMemo(
-    () => LEARNING_PATHS.find((p) => p.id === pathId) || LEARNING_PATHS[0],
-    [pathId]
-  );
   const pathLessons = useMemo(
     () => filterLessonsByPath(lessons, activePath, progress.done),
     [lessons, activePath, progress.done]
@@ -660,7 +653,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
   const intermediateLessons = lessons.filter((l) => l.section === "intermediate").length;
   const advancedCompLessons = lessons.filter((l) => l.section === "advanced-comp").length;
   const allDone = doneLessons === lessons.length;
-  const firstIncomplete = lessons.find((l) => (progress.done[l.id] || []).length < l.exCount);
+  const firstIncomplete = pathLessons.find((l) => (progress.done[l.id] || []).length < l.exCount);
   const pct = Math.round((doneEx / totalEx) * 100);
   const dotsFilled = allDone ? 3 : Math.floor((doneEx / totalEx) * 3);
 
@@ -729,7 +722,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
           </span>
           {firstIncomplete && (
             <Btn onClick={() => onOpen(firstIncomplete.id)} className="px-4 py-2">
-              {doneEx === 0 ? "レッスン1をはじめる" : "つづきから"}
+              {doneEx > 0 ? "つづきから" : activePath.id === "all" ? "レッスン1をはじめる" : "コースをはじめる"}
             </Btn>
           )}
         </div>
@@ -846,7 +839,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
                 key={p.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setPathId(p.id)}
+                onClick={() => setActivePath(p)}
                 className="inline-flex min-h-11 min-w-0 items-center rounded-xl px-3 py-1.5 text-left text-xs font-bold"
                 style={
                   active
@@ -884,13 +877,10 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
               )}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {pathLessons.find((l) => (progress.done[l.id] || []).length < l.exCount) && (
+              {firstIncomplete && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const nextInPath = pathLessons.find((l) => (progress.done[l.id] || []).length < l.exCount);
-                    if (nextInPath) onOpen(nextInPath.id);
-                  }}
+                  onClick={() => onOpen(firstIncomplete.id)}
                   className="inline-flex min-h-11 items-center rounded-xl px-3 py-1.5 text-xs font-bold"
                   style={{ background: C.purpleDeep, color: "#FFFFFF", overflowWrap: "anywhere" }}
                 >
@@ -899,7 +889,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
               )}
               <button
                 type="button"
-                onClick={() => setPathId("all")}
+                onClick={() => setActivePath(LEARNING_PATHS[0])}
                 className="inline-flex min-h-11 items-center rounded-xl px-3 py-1.5 text-xs font-bold underline"
                 style={{ color: C.purpleDeep }}
               >
@@ -954,7 +944,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
               type="button"
               onClick={() => {
                 setQuery("");
-                setPathId("all");
+                setActivePath(LEARNING_PATHS[0]);
                 searchRef.current?.focus();
               }}
               className="inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-bold"
@@ -1390,7 +1380,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
           対話プロット：処理の種類と反復回数で変わる「所要時間」と「メモリ割当」
         </h2>
         <p className="mb-3 text-xs leading-6" style={{ color: C.sub }}>
-          タスクと規模・試行錯誤の回数を選んでみてください。Juliaが圧倒的に速い場面だけでなく、既存C/BLAS呼び出しで同等になる場面や、毎回プロセスを再起動すると初回コンパイル（TTFX）で逆転する理由まで正直に再現します。
+          ここで示す秒数とメモリ割当量は、説明用に仮定した値です。実際の性能はコードや計算環境で変わります。規模や反復回数を変えて、初回のコンパイル時間が合計にどれだけ響くか試してみましょう。
         </p>
 
         <div className="mb-4 flex flex-col gap-2" role="group" aria-label="計算タスクの種類">
@@ -1458,7 +1448,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
           <svg
             viewBox="0 0 680 285"
             role="img"
-            aria-label={`${sim.workload.shortLabel}における試行回数1から${sim.runs}回までの累積待ち時間比較プロット`}
+            aria-label={`${sim.workload.shortLabel}における試行回数1から${sim.runs}回までの累積待ち時間比較プロット（仮定値）`}
             className="mx-auto block h-auto w-full max-w-full rounded-lg bg-white"
           >
             <rect width="680" height="285" rx="8" fill="#FFFFFF" />
@@ -1500,7 +1490,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
             })}
             <rect x={x0} y={y0} width={pw} height={ph} fill="none" stroke="#8A8296" strokeWidth="1.2" />
             <text x={x0 + pw / 2} y={19} textAnchor="middle" fill={C.ink} fontSize="13" fontWeight="700">
-              {sim.workload.shortLabel}（規模: {sim.scale.label}）— 累積待ち時間の推移
+              {sim.workload.shortLabel}（規模: {sim.scale.label}）— 累積待ち時間の例（仮定値）
             </text>
             <text x={x0 + pw / 2} y={y0 + ph + 40} textAnchor="middle" fill={C.ink} fontSize="12" fontWeight="600">
               試行錯誤・再実行した回数 K
@@ -1576,7 +1566,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
           }}
         >
           <p className="font-bold" style={{ color: sim.workload.verdictKind === "parity" ? C.purpleDeep : C.greenText }}>
-            {sim.runs}回試行した合計: Julia+Revise {sim.finalReviseSec}秒（2回目以降は1回 {sim.jlWarmSingleSec}秒） / 比較対象 {sim.finalDynamicSec}秒（1回 {sim.dynSingleSec}秒）
+            {sim.runs}回試行した場合の試算　 Julia+Revise {sim.finalReviseSec}秒（2回目以降は1回 {sim.jlWarmSingleSec}秒） / 比較対象 {sim.finalDynamicSec}秒（1回 {sim.dynSingleSec}秒）
           </p>
           <p className="mt-1">
             <T>{sim.workload.summary}</T>
@@ -1585,7 +1575,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
 
         <div className="mt-4 rounded-xl p-3.5" style={{ background: "#F8F6F1", border: "1px solid " + C.line }}>
           <div className="mb-2 text-xs font-bold" style={{ color: C.ink }}>
-            1回の実行で発生する一時ヒープメモリ割当（規模: {sim.scale.elements.toLocaleString()} 要素・ステップ）
+            1回の実行で仮定した一時メモリ割当（規模: {sim.scale.elements.toLocaleString()} 要素・ステップ）
           </div>
           <div className="flex flex-col gap-2 text-xs">
             <div>
@@ -1615,10 +1605,10 @@ function WhyJuliaInteractivePanel({ onOpen }) {
         style={{ border: "1px solid " + C.line }}
       >
         <h2 className="mb-2 text-base font-bold" style={{ color: C.ink }}>
-          実測プロットと再現コードでさらに深く確かめる（全4レッスン）
+          自分の環境で確かめる（全4レッスン）
         </h2>
         <p className="mb-3 text-xs leading-6" style={{ color: C.sub }}>
-          上の構造モデルだけでなく、純Juliaで実際に計測・生成した決定論的SVGプロット（二言語問題・ドット融合の厳密バイト数・自動微分 `Dual` 数が有限差分のV字曲線を突破する瞬間・無改造RK4ソルバを貫通する誤差伝播）を各レッスンに収録しています。
+          補講11では Julia のコードを動かして、ドット融合の前後でメモリ割当量を実測できます。補講10では初回コンパイルの影響を分けて実行時間を測る方法を紹介します。
         </p>
         <div className="flex flex-col gap-2.5">
           {[
@@ -1950,7 +1940,7 @@ function ToolkitView({
       ) : (
         <div>
           <p className="mb-3 text-xs leading-5" style={{ color: C.sub }}>
-            やりたい分析を選ぶと、必要なパッケージ追加コマンド・そのまま動く <code>.jl</code> 雛形・実行前チェックリストが表示されます。コード右上の「コピー」でプロンプトを除いてそのまま貼り付けられます。
+            やりたい分析を選ぶと、必要なパッケージ追加コマンド・入力例や関数を含む <code>.jl</code> 雛形・実行前チェックリストが表示されます。コード右上の「コピー」でプロンプトを除いてそのまま貼り付けられます。
           </p>
           <div className="mb-5 grid gap-2 sm:grid-cols-2" role="group" aria-label="スターターレシピ選択">
             {STARTER_RECIPES.map((r) => {

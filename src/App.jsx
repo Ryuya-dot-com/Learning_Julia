@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { C, JP, GLOBAL_CSS } from "./theme.js";
 import { LessonView, Home, CheatSheet, ToolkitView, Sidebar } from "./views.jsx";
 import { LESSONS, loadLesson } from "./data/lessons/index.js";
+import { LEARNING_PATHS } from "./data/toolkit.js";
 import { parseHashRoute, formatHashRoute } from "./route.js";
 
 /* ============================================================
@@ -14,7 +15,12 @@ import { parseHashRoute, formatHashRoute } from "./route.js";
 // - 番号付きレッスンは num 連番で次へ。最後の番号付きが終端で、
 //   番号なしトラック(bridge/extra)へは流れ込まない
 // - 番号なしレッスンは同一セクション内のみ次へ
-function nextLessonOf(lesson) {
+function nextLessonOf(lesson, path) {
+  // 選択コース内では、番号やセクションをまたいでも指定順に進める。
+  if (Array.isArray(path.lessonIds)) {
+    const index = path.lessonIds.indexOf(lesson.id);
+    if (index >= 0) return LESSONS.find((l) => l.id === path.lessonIds[index + 1]) || null;
+  }
   if (lesson.num != null) {
     return LESSONS.find((l) => l.num === lesson.num + 1) || null;
   }
@@ -23,7 +29,7 @@ function nextLessonOf(lesson) {
   return secLessons[i + 1] || null;
 }
 
-function LessonRoute({ meta, step, onStepChange, progress, onSolve, onHome, onOpen, onCheat, onToolkit }) {
+function LessonRoute({ meta, step, onStepChange, progress, activePath, onAnswer, onHome, onOpen, onCheat, onToolkit }) {
   const [state, setState] = useState({ lesson: null, error: null });
 
   useEffect(() => {
@@ -60,15 +66,17 @@ function LessonRoute({ meta, step, onStepChange, progress, onSolve, onHome, onOp
   }
 
   const lesson = state.lesson;
-  const next = nextLessonOf(meta);
+  const next = nextLessonOf(meta, activePath);
+  const done = progress.done[lesson.id] || [];
+  const missed = progress.missed[lesson.id] || [];
   return (
     <LessonView
       lesson={lesson}
       step={step}
       onStepChange={onStepChange}
-      doneSet={new Set(progress.done[lesson.id] || [])}
-      firstSet={new Set(progress.first[lesson.id] || [])}
-      onSolve={(i, first) => onSolve(lesson.id, i, first)}
+      doneSet={new Set(done)}
+      firstSet={new Set(done.filter((i) => !missed.includes(i)))}
+      onAnswer={(i, correct) => onAnswer(lesson.id, i, correct)}
       onHome={onHome}
       hasNext={next != null}
       onNextLesson={() => next && onOpen(next.id)}
@@ -146,19 +154,19 @@ export default function JuliaLearningApp() {
     }
     previousView.current = viewKey;
   }, [viewKey]);
-  // done: クリア済み問題 / first: 初見(誤答なし)でクリアした問題。修了と測定を分ける2層設計(仕様5節)
-  const [progress, setProgress] = useState({ done: {}, first: {} });
+  // 再訪時にも初見判定を保つため、未クリアの問題も含めて誤答を記録する。
+  const [progress, setProgress] = useState({ done: {}, missed: {} });
+  const [activePath, setActivePath] = useState(LEARNING_PATHS[0]);
   const [cheatQuery, setCheatQuery] = useState("");
   const [toolkitQuery, setToolkitQuery] = useState("");
   const [toolkitRecipeId, setToolkitRecipeId] = useState("");
 
-  const solve = useCallback((lid, i, firstTry) => {
+  const recordAnswer = useCallback((lid, i, correct) => {
+    const key = correct ? "done" : "missed";
     setProgress((prev) => {
-      const cur = prev.done[lid] || [];
+      const cur = prev[key][lid] || [];
       if (cur.includes(i)) return prev;
-      const next = { done: { ...prev.done, [lid]: [...cur, i] }, first: prev.first };
-      if (firstTry) next.first = { ...prev.first, [lid]: [...(prev.first[lid] || []), i] };
-      return next;
+      return { ...prev, [key]: { ...prev[key], [lid]: [...cur, i] } };
     });
   }, []);
 
@@ -182,7 +190,8 @@ export default function JuliaLearningApp() {
   }, [syncHistory]);
 
   const reset = () => {
-    setProgress({ done: {}, first: {} });
+    setProgress({ done: {}, missed: {} });
+    setActivePath(LEARNING_PATHS[0]);
     navigate({ name: "home" });
   };
 
@@ -196,7 +205,8 @@ export default function JuliaLearningApp() {
         step={view.step || 1}
         onStepChange={(step) => handleStepChange(meta.id, step)}
         progress={progress}
-        onSolve={solve}
+        activePath={activePath}
+        onAnswer={recordAnswer}
         onHome={openHome}
         onOpen={openLesson}
         onCheat={openCheat}
@@ -225,6 +235,8 @@ export default function JuliaLearningApp() {
         onOpen={openLesson}
         onCheat={openCheat}
         onToolkit={openToolkit}
+        activePath={activePath}
+        setActivePath={setActivePath}
         onReset={reset}
       />
     );

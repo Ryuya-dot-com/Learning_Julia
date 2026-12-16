@@ -1779,13 +1779,12 @@ describe("演習", () => {
     if (ex.k === "fill") {
       expect(Array.isArray(ex.accept) && ex.accept.length > 0).toBe(true);
       expect(typeof ex.show).toBe("string");
-      // FillEx は入力を NFKC 正規化 + 小文字化して照合する。
-      // よって accept の真の不変量は「正規化・小文字化で不変」であること(仕様9節・改訂版)
+      // IME 入力の全角英数字を正規化し、識別子の大文字・小文字は区別する。
       for (const a of ex.accept) {
-        expect(a, `accept "${a}" が正規化形でない`).toBe(a.normalize("NFKC").toLowerCase());
+        expect(a, `accept "${a}" が正規化形でない`).toBe(a.normalize("NFKC").trim());
       }
       expect(ex.accept, `show "${ex.show}" が accept に対応しない`).toContain(
-        ex.show.normalize("NFKC").toLowerCase()
+        ex.show.normalize("NFKC").trim()
       );
     }
   });

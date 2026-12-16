@@ -143,7 +143,7 @@ println(Threads.nthreads() >= 1)`,
       code: `〔?〕 for i in 1:nsim
     out[i] = welch_trial(trial_rng(2026, i), 30, 25.0)
 end`,
-      accept: ["threads.@threads"],
+      accept: ["Threads.@threads"],
       show: "Threads.@threads",
       why: "`Threads.@threads` はループ範囲を複数スレッドへ分配して実行します。各反復が `out[i]` だけに書き込み、独立な `trial_rng(2026, i)` を使うためデータ競合が起きません。",
       hint: "`Threads` モジュールにある `@threads` マクロです。",

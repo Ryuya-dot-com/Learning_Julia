@@ -24,8 +24,8 @@ export function filterLessonsByPath(lessons, pathSpec, progressDone = {}) {
   if (pathSpec.lessonIds === "incomplete") {
     return lessons.filter((l) => (progressDone[l.id] || []).length < l.exCount);
   }
-  const allow = new Set(pathSpec.lessonIds);
-  return lessons.filter((l) => allow.has(l.id));
+  const byId = new Map(lessons.map((l) => [l.id, l]));
+  return pathSpec.lessonIds.map((id) => byId.get(id)).filter(Boolean);
 }
 
 export function filterLessons(lessons, sections, query) {

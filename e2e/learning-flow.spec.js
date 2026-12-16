@@ -118,12 +118,77 @@ test("3形式の問題をキーボードで解き、ヒント・正解後にも�
   }
   await tabTo(page, page.getByRole("button", { name: "答え合わせ" }));
   await page.keyboard.press("Enter");
-  await expect(status).toContainText("全問正解");
+  await expect(status).toContainText("初見でパーフェクト");
   await expect(status).toBeFocused();
   // クリア済み問題への再訪時は、通知ではなく見出しから読める。
   await tabTo(page, page.getByRole("button", { name: "← 前へ" }));
   await page.keyboard.press("Enter");
   await expect(page.getByRole("heading", { name: "練習問題 2 / 3" })).toBeFocused();
+});
+
+test("穴埋めでは配列の演算と識別子の大文字・小文字を区別する", async ({ page }) => {
+  for (const [route, invalid, valid] of [
+    ["classical-test-theory/8", ["1.-x", "1-x", "1 - x"], "1 .- x"],
+    ["data-types/9", ["bool"], "Bool"],
+  ]) {
+    await page.goto("./#lesson/" + route);
+    const input = page.getByRole("main").getByRole("textbox");
+    for (const answer of invalid) {
+      await input.fill(answer);
+      await input.press("Enter");
+      await expect(input).toHaveAttribute("aria-invalid", "true");
+    }
+    await input.fill(valid);
+    await input.press("Enter");
+    await expect(input).toBeDisabled();
+  }
+});
+
+test("正誤問題で誤答後に移動しても、訂正と再訪を初見正解にしない", async ({ page }) => {
+  await page.goto("./#lesson/broadcasting/7");
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  for (const first of ["正しい", "まちがい"]) {
+    await button(`記述1を「${first}」にする`).click();
+    await button("記述2を「正しい」にする").click();
+    await button("記述3を「正しい」にする").click();
+    await button("答え合わせ").click();
+    if (first === "正しい") {
+      await expect(page.getByRole("status")).toContainText("2 / 3");
+      await button("← 前へ").click();
+      await button("次へ →").click();
+    }
+  }
+  await expect(page.getByRole("status")).toContainText("全問正解");
+  await expect(page.getByRole("status")).not.toContainText("初見");
+  await button("まとめへ").click();
+  await button("← 前へ").click();
+  await expect(page.getByRole("status")).toContainText("全問正解");
+  await expect(page.getByRole("status")).not.toContainText("初見");
+});
+
+test("最短コースで変数と計算の次は配列へ進み、一覧に戻ってもコースを保持する", async ({ page }) => {
+  await page.goto("./");
+  const main = page.getByRole("main");
+  const button = (name) => main.getByRole("button", { name });
+  const course = button("最短・実データ入門 (12)");
+  await course.click();
+  await button(/変数と計算/).click();
+  for (let i = 0; i < 4; i += 1) await button("次へ →").click();
+  const input = main.getByRole("textbox");
+  await input.fill("＝");
+  await input.press("Enter");
+  await expect(input).toBeDisabled();
+  await button("次へ →").click();
+  await button(/16$/).click();
+  await button("次へ →").click();
+  await button(/3\.5$/).click();
+  await button("まとめへ").click();
+  await expect(main.getByText(/3 問は一発クリア/)).toBeVisible();
+  await button("次のレッスンへすすむ").click();
+  await expect(page).toHaveURL(/#lesson\/arrays$/);
+  await button("← レッスン一覧").click();
+  await expect(course).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByText(/（1 \/ 12 修了）/)).toBeVisible();
 });
 
 for (const [width, fontPercent] of [[320, 100], [640, 200], [320, 200]]) {
@@ -809,7 +874,7 @@ test("REPLプロンプト除去コピーと逆引き・スターターレシピ�
   await expect(page).toHaveURL(/#why-julia$/);
   await expect(page.getByRole("img", { name: /累積待ち時間比較プロット/ })).toBeVisible();
   await page.getByRole("button", { name: /既存C\/BLAS関数の1回呼び出し/ }).click();
-  await expect(page.getByRole("status")).toContainText("【誠実な比較】");
+  await expect(page.getByRole("status")).toContainText("同じBLASを呼ぶ行列積");
 
   await page.setViewportSize({ width: 320, height: 800 });
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
@@ -836,6 +901,6 @@ test("REPLプロンプト除去コピーと逆引き・スターターレシピ�
   await page.getByRole("button", { name: /スターターレシピ: starter_03_logistic_glm\.jl/ }).click();
   await expect(page).toHaveURL(/#toolkit\/recipes$/);
   await expect(
-    page.getByRole("heading", { level: 2, name: "3. ロジスティック回帰・オッズ比・リンク尺度95%予測帯" })
+    page.getByRole("heading", { level: 2, name: "3. ロジスティック回帰・オッズ比・平均成功確率の95%信頼区間" })
   ).toBeVisible();
 });

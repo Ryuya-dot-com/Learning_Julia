@@ -216,7 +216,7 @@ println("実測遷移表の準独立: ", ipf_quasi_indep(trans_obs, mask_offdiag
     〔?〕(rng, col_pool)
     # 行ごとの件数ずつ切り出して分割表を再構成する
 end`,
-      accept: ["shuffle!", "random.shuffle!"],
+      accept: ["shuffle!", "Random.shuffle!"],
       show: "shuffle!",
       why: "`shuffle!(rng, col_pool)` は配列 `col_pool` の要素（各列の合計個数ぶん並んだ列番号）をその場でランダムに並び替えるため、行合計と列合計の両方を厳密に保ったランダム分割表を高速に生成できます。",
       hint: "トランプを混ぜる英語 `shuffle` に、配列を直接書き換える `!` が付いた関数です。",
