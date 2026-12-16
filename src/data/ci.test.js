@@ -51,6 +51,17 @@ describe("CIの検証境界", () => {
     expect(deployJob).toContain("id-token: write");
   });
 
+  it("PRでも実教材を検証し、Pagesの準備・公開はmainに限定する", () => {
+    expect(deploy).toContain("  pull_request:\n    branches: [main]");
+    expect(deploy).toContain("scripts/teaching-examples-test.jl");
+    expect(deploy).toContain("scripts/notebook-input-test.jl");
+    expect(deploy).not.toContain("actions: write");
+    const guard = "if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'";
+    expect(deploy).toContain(`actions/configure-pages@v6\n        ${guard}`);
+    expect(deploy).toContain(`actions/upload-pages-artifact@v5\n        ${guard}`);
+    expect(deploy).toContain(`  deploy:\n    ${guard}`);
+  });
+
   it("browser smokeはproduction previewとChromiumを使う", () => {
     const browserJob = deploy.split("  browser-smoke:")[1].split("  deploy:")[0];
     expect(browserJob).toContain("timeout-minutes: 45");

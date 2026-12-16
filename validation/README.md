@@ -29,7 +29,8 @@ julia --startup-file=no --project=validation/p2-likelihood scripts/run-numeric-c
 - `julia --project=validation scripts/run-notebook-smoke.jl`: NB1–NB8の未回答状態をPlutoで実行。変更時・毎週実行します。
 - `julia --project=validation scripts/nb-exec-check.jl NOTEBOOK ANSWERS`: ローカルの非公開模範解答を差し込み、全✅まで確認する完全検証。定期CIでは実行していません。
 - `julia --startup-file=no --project=validation scripts/nb5-grading-test.jl`: NB5課題6の判定セル・反復記録・集計を検査。200反復の実適合、評価回数上限による未収束、定数応答による例外、無効な推定値、全失敗時の分母、同じseedの再現も確認します。7条件の少数反復でCSV往復・再集計・欠測と空文字の区別・既存出力の保護も検査します。模範解答やPlutoの起動は不要ですが、MixedModelsやCSVなどのvalidation環境を使います。Plutoの定期CIでも実行し、ほかの課題の解答検査とは分けます。
-- `julia --startup-file=no --project=validation scripts/notebook-input-test.jl`: NB1–NB8の59判定セル（NB5課題6以外）と、NB3の表作成・NB4の予測／損失計算・NB5の確率採点を直接実行します。未回答、型違い、要素の欠測、表の列不足、NamedTuple・辞書のキー不足、CSV読込失敗、値やhashの不一致、異なるモデル・作図内容を検査します。配布済みのデータと公開の基準値を使い、非公開解答は読みません。Rのcommandを組み立てる検査はしますが、R・Stanの実行はしません。Plutoの定期CIで実行します。図の検査にも実際のPlotsを使うため、Notebookと同じStatsPlotsを検証用環境にも登録しています。上のNB5専用検査と合わせて全60判定を対象にします。
+- `julia --startup-file=no --project=validation --threads=2 scripts/teaching-examples-test.jl` で、中級3・5と上級5・6の掲載コード14欄の出力、章をまたぐ自動微分、配布レシピ10本を検査します。Node.js 24 と日本語フォントが必要です。[準備手順](../README.md#掲載コード解答判定の検査)を参照してください。
+- `julia --startup-file=no --project=validation scripts/notebook-input-test.jl`: NB1–NB8の67判定セル（NB5課題6以外）と、NB3の表作成・NB4の予測／損失計算・NB5の確率採点を直接実行します。未回答、型違い、要素の欠測、表の列不足、NamedTuple・辞書のキー不足、CSV読込失敗、値やhashの不一致、異なるモデル・作図内容を検査します。配布済みのデータと公開の基準値を使い、非公開解答は読みません。Rのcommandを組み立てる検査はしますが、R・Stanの実行はしません。PR・Pages公開前とPlutoの定期CIで実行します。図の検査にも実際のPlotsを使うため、Notebookと同じStatsPlotsを検証用環境にも登録しています。上のNB5専用検査と合わせて全68判定を対象にします。
 
 未回答状態の成功は、学習者の解答が正しく採点されることまで保証しません。模範解答は `docs/nb-answers/` にローカル管理され、Gitには含まれません。NB6は外部ソフトなしでも取り組める境界設計の演習で、RCall・JuliaCallの埋め込み実行やStanのコンパイルを定期検証するものではありません。P2研究Notebookは `pluto-smoke.yml` 内で別途実行します。
 
