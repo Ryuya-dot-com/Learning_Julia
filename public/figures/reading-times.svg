@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 212" width="440" height="212" role="img" aria-label="初回通過と再読の注視時間（ms）">
+  <title>初回通過と再読の注視時間（ms）</title>
+  <rect width="440" height="212" rx="10" fill="#FFFFFF"/>
+<g font-family="system-ui,sans-serif" fill="#192e41" font-size="16">
+<text x="16" y="26" font-weight="bold">初回通過と再読の注視時間（ms）</text>
+<text x="156" y="62" text-anchor="middle">初回通過</text>
+<text x="266" y="62" text-anchor="middle">再読</text>
+<text x="376" y="62" text-anchor="middle">合計</text>
+<text x="18" y="95">1人目</text>
+<rect x="107" y="71" width="98" height="37" rx="4" fill="#d7f0eb"/>
+<text x="156" y="95" text-anchor="middle">320</text>
+<rect x="217" y="71" width="98" height="37" rx="4" fill="#fee8d9"/>
+<text x="266" y="95" text-anchor="middle">100</text>
+<rect x="327" y="71" width="98" height="37" rx="4" fill="#efe8f5"/>
+<text x="376" y="95" text-anchor="middle">420</text>
+<text x="18" y="140">2人目</text>
+<rect x="107" y="116" width="98" height="37" rx="4" fill="#f0f1f3"/>
+<text x="156" y="140" text-anchor="middle">飛ばした</text>
+<rect x="217" y="116" width="98" height="37" rx="4" fill="#fee8d9"/>
+<text x="266" y="140" text-anchor="middle">180</text>
+<rect x="327" y="116" width="98" height="37" rx="4" fill="#efe8f5"/>
+<text x="376" y="140" text-anchor="middle">180</text>
+<text x="18" y="185">3人目</text>
+<rect x="107" y="161" width="98" height="37" rx="4" fill="#d7f0eb"/>
+<text x="156" y="185" text-anchor="middle">240</text>
+<rect x="217" y="161" width="98" height="37" rx="4" fill="#f0f1f3"/>
+<text x="266" y="185" text-anchor="middle">なし</text>
+<rect x="327" y="161" width="98" height="37" rx="4" fill="#efe8f5"/>
+<text x="376" y="185" text-anchor="middle">240</text>
+</g></svg>

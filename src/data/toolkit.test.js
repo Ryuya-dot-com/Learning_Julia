@@ -5,6 +5,7 @@ import { isCopyableCode, hasReplPrompt, extractCopyableCode } from "../clipboard
 import {
   LEARNING_PATHS,
   ROSETTA_GROUPS,
+  R_PACKAGES,
   ROSETTA_ITEMS,
   STARTER_RECIPES,
   computeWhyJuliaSeries,
@@ -47,7 +48,7 @@ describe("1クリックコピー用プロンプト自動除去 (clipboard.js)", 
 describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js)", () => {
   const byId = new Map(FULL_LESSONS.map((l) => [l.id, l]));
 
-  it("全24件の逆引き項目が実在レッスン・有効グループを参照し、バッククォートが閉じている", () => {
+  it("すべての逆引き項目が実在レッスン・有効グループを参照し、バッククォートが閉じている", () => {
     expect(ROSETTA_ITEMS.length).toBeGreaterThanOrEqual(24);
     const seen = new Set();
     for (const item of ROSETTA_ITEMS) {
@@ -67,8 +68,8 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
     }
   });
 
-  it("全10件のスターターレシピが .jl ファイル名・チェックリスト3項目・実在レッスンを持つ", () => {
-    expect(STARTER_RECIPES).toHaveLength(10);
+  it("全14件のスターターレシピが .jl ファイル名・チェックリスト3項目・実在レッスンを持つ", () => {
+    expect(STARTER_RECIPES).toHaveLength(14);
     const seenFiles = new Set();
     for (const r of STARTER_RECIPES) {
       expect(r.filename).toMatch(/^starter_\d+_[a-z0-9_]+\.jl$/);
@@ -91,11 +92,33 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
     }
   });
 
+  it("作図例から実在する完成図に移動でき、各対訳に実行する行がある", () => {
+    const figures = STARTER_RECIPES.filter((r) => r.figure);
+    expect(figures).toHaveLength(5);
+    for (const r of figures) {
+      const { stem, alt, caption, edit, trials } = r.figure;
+      expect(fs.existsSync(path.join("public", "figures", "recipes", stem + ".png"))).toBe(true);
+      for (const text of [alt, caption, edit]) expect(text.length).toBeGreaterThan(15);
+      expect(r.code.includes("rt_data.csv")).toBe(trials);
+      expect(r.code).toContain(stem + ".png");
+      expect(r.code).toContain(stem + ".pdf");
+      const route = { name: "toolkit", tab: "recipes", recipeId: r.id };
+      expect(parseHashRoute(formatHashRoute(route), FULL_LESSONS)).toEqual(route);
+    }
+    for (const item of ROSETTA_ITEMS) {
+      if (item.recipeId) expect(figures.some((r) => r.id === item.recipeId), item.id).toBe(true);
+      expect(item.juliaCode.split("\n").some((line) => /^\s*[^#\s]/.test(line)), item.id).toBe(true);
+    }
+  });
+
   it("目的別コース定義 (LEARNING_PATHS) と filterLessonsByPath が全実在レッスンと未クリア状態を正しく絞り込む", () => {
     expect(LEARNING_PATHS.map((p) => p.id)).toEqual([
       "all",
+      "r-first",
+      "r-stats",
       "quickstart",
       "r-python-model",
+      "eye-tracking",
       "sim-bayes-sciml",
       "ml-viz-workflow",
       "incomplete",
@@ -105,13 +128,20 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
       expect(p.label.length).toBeGreaterThan(2);
       expect(p.desc.length).toBeGreaterThan(10);
       if (Array.isArray(p.lessonIds)) {
-        expect(p.lessonIds.length).toBeGreaterThanOrEqual(10);
+        if (p.id === "r-first") {
+          expect(p.lessonIds).toEqual([
+            "variables-calculation", "arrays", "local-environment", "jit-first-run", "broadcasting",
+            "dict-missing", "dataframes-introduction", "array-copy", "groupby-join",
+          ]);
+        } else {
+          expect(p.lessonIds.length).toBeGreaterThanOrEqual(10);
+        }
         expect(new Set(p.lessonIds).size).toBe(p.lessonIds.length);
         for (const id of p.lessonIds) {
           expect(byId.has(id), `${p.id} の lessonId=${id} が存在しない`).toBe(true);
         }
         const filtered = filterLessonsByPath(FULL_LESSONS, p, {});
-        expect(filtered).toHaveLength(p.lessonIds.length);
+        expect(filtered.map((lesson) => lesson.id)).toEqual(p.lessonIds);
       }
     }
 
@@ -137,6 +167,47 @@ describe("R・Python逆引き対訳辞典とスターターレシピ (toolkit.js
     expect(filterRosetta(ROSETTA_ITEMS, "可視化・機械学習・微分方程式", "solve_ivp").map((x) => x.id)).toEqual([
       "scipy-ode-sciml",
     ]);
+  });
+
+  it("Rパッケージと関数名を組み合わせて絞り込める", () => {
+    const hits = (pkg, q = "") => filterRosetta(ROSETTA_ITEMS, "すべて", q, pkg).map((x) => x.id);
+    expect(R_PACKAGES).toContain("tidyverse");
+    expect(hits("tidyverse", "group_by")).toContain("tidy-pipeline");
+    expect(hits("dplyr", "anti_join")).toEqual(["anti-join"]);
+    expect(hits("tidyr", "pivot_wider")).toEqual(["pivot-longer-wider"]);
+    expect(hits("dplyr", "pivot_wider")).toEqual([]);
+    expect(hits("mgcv")).toEqual(["gamm-gap"]);
+    expect(hits("sjPlot", "plot_model")).toEqual(["sjplot-pred"]);
+    expect(hits("marginaleffects")).toEqual(["avg-comparisons"]);
+    expect(hits("emmeans")).toEqual(["estimated-means", "contrast-diff"]);
+    expect(hits("readxl", "read_excel")).toEqual(["read-excel"]);
+    expect(hits("haven", "sav")).toEqual(["read-spss"]);
+    expect(hits("ggplot2", "geom_errorbar")).toEqual(["error-bars"]);
+    expect(hits("ggeffects", "ggpredict")).toEqual(["ggeffects-grid"]);
+    expect(hits("effectsize", "cohens_d")).toEqual(["paired-effect"]);
+    for (const pkg of R_PACKAGES) {
+      expect(hits(pkg).length).toBeGreaterThan(0);
+      expect(hits("", pkg)).toEqual(expect.arrayContaining(hits(pkg)));
+    }
+  });
+
+  it.each(["r-first", "r-stats"])("%s のURLと各レッスンのR比較、修了後の行き先を確認する", (id) => {
+    const course = LEARNING_PATHS.find((path) => path.id === id);
+    expect(course.compareR).toBe(true);
+    if (id === "r-stats") {
+      const start = course.lessonIds.indexOf("loops");
+      expect(course.lessonIds.slice(start, start + 6)).toEqual(["loops", "functions", "loops-broadcast", "multiple-dispatch", "type-stability", "comprehensions"]);
+    }
+    expect(course.nextPath).toBe(id === "r-first" ? "r-stats" : "r-python-model");
+    expect(LEARNING_PATHS.some((path) => path.id === course.nextPath)).toBe(true);
+    const route = { name: "home", pathId: course.id };
+    const parse = (hash) => parseHashRoute(hash, FULL_LESSONS, LEARNING_PATHS);
+    expect(parse(formatHashRoute(route))).toEqual(route);
+    expect(parse("#course/incomplete")).toEqual({ name: "home" });
+    expect(parse("#course/unknown")).toEqual({ name: "home" });
+    for (const lesson of filterLessonsByPath(FULL_LESSONS, course)) {
+      expect(lesson.pages.some((page) => page.rNote), lesson.id).toBe(true);
+    }
   });
 
   it("#why-julia / #toolkit / #toolkit/recipes のハッシュルートが相互変換できる", () => {

@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 310" width="600" height="310" role="img" aria-labelledby="title desc">
+  <title id="title">500ミリ秒を超えた試行はどれ？</title>
+  <desc id="desc">Aでは1、3、5回目に超えた。Bでは1、2、3回目に続けて超えた。500ミリ秒を超えた回数はどちらも3回。</desc>
+  <rect width="600" height="310" rx="14" fill="white"/>
+  <g font-family="'Hiragino Sans','Yu Gothic',sans-serif" text-anchor="middle" fill="#2a2733">
+    <g font-size="21" font-weight="600">
+      <rect x="101" y="14" width="26" height="26" fill="#684085" rx="6"/>
+      <text x="236" y="35">500ミリ秒を超えた</text>
+      <rect x="375" y="14" width="26" height="26" fill="#efedf1" rx="6"/>
+      <text x="461" y="35">500以下</text>
+      <g fill="#645c70" font-size="20">
+        <text x="113" y="82">1回目</text><text x="216" y="82">2回目</text>
+        <text x="319" y="82">3回目</text><text x="422" y="82">4回目</text><text x="525" y="82">5回目</text>
+      </g>
+    </g>
+    <g font-size="26" font-weight="700">
+      <text x="33" y="144">A</text><text x="33" y="232">B</text>
+    </g>
+    <g fill="#684085">
+      <rect x="66" y="101" width="94" height="66" rx="10"/>
+      <rect x="272" y="101" width="94" height="66" rx="10"/>
+      <rect x="478" y="101" width="94" height="66" rx="10"/>
+      <rect x="66" y="189" width="300" height="66" rx="10"/>
+    </g>
+    <path d="M164.5 192V252 M267.5 192V252" stroke="#b79bcb" stroke-width="2"/>
+    <g fill="#efedf1">
+      <rect x="169" y="101" width="94" height="66" rx="10"/>
+      <rect x="375" y="101" width="94" height="66" rx="10"/>
+      <rect x="375" y="189" width="94" height="66" rx="10"/>
+      <rect x="478" y="189" width="94" height="66" rx="10"/>
+    </g>
+    <g font-size="22" font-family="Menlo,monospace" font-weight="600">
+      <g fill="white">
+        <text x="113" y="142">512.5</text><text x="319" y="142">634.8</text><text x="525" y="142">550.4</text>
+        <text x="113" y="230">512.5</text><text x="216" y="230">634.8</text><text x="319" y="230">550.4</text>
+      </g>
+      <text x="216" y="142">498.2</text><text x="422" y="142">402.1</text>
+      <text x="422" y="230">498.2</text><text x="525" y="230">402.1</text>
+    </g>
+    <path d="M67 264V273H365V264" fill="none" stroke="#684085" stroke-width="3"/>
+    <text x="216" y="299" font-size="20" fill="#684085" font-weight="600">3回連続</text>
+  </g>
+</svg>

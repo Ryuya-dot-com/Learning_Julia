@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 480 228" role="img" aria-labelledby="title desc">
+  <title id="title">切片と傾きが変わっても同じ条件差になる</title>
+  <desc id="desc">AからBへのコードの間隔と傾きの積が40ミリ秒になる3通りの例。</desc>
+  <rect width="480" height="228" rx="14" fill="#fbfaf7"/>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" font-size="17" fill="#2a2733">
+    <g font-weight="bold">
+      <text x="80" y="31">A → B</text><text x="197" y="31">切片</text>
+      <text x="277" y="31">傾き</text><text x="393" y="31">B − A（ms）</text>
+    </g>
+    <path d="M14 46H466M14 103H466M14 160H466" stroke="#e8e4dc"/>
+    <g fill="#eaf6e6">
+      <rect x="325" y="54" width="137" height="40" rx="9"/>
+      <rect x="325" y="112" width="137" height="40" rx="9"/>
+      <rect x="325" y="170" width="137" height="40" rx="9"/>
+    </g>
+    <g font-size="19">
+      <g fill="#6d3e86" font-weight="bold">
+        <text x="80" y="81">0 → 1</text>
+        <text x="80" y="139">−0.5 → +0.5</text>
+        <text x="80" y="197">−1 → +1</text>
+      </g>
+      <text x="197" y="81">490</text><text x="277" y="81">40</text>
+      <text x="197" y="139">510</text><text x="277" y="139">40</text>
+      <text x="197" y="197">510</text><text x="277" y="197">20</text>
+      <g fill="#25621d" font-weight="bold">
+        <text x="393" y="81">40 × 1 = 40</text>
+        <text x="393" y="139">40 × 1 = 40</text>
+        <text x="393" y="197">20 × 2 = 40</text>
+      </g>
+    </g>
+  </g>
+</svg>

@@ -5,6 +5,10 @@ export default {
   id: "logistic-regression",
   title: "ロジスティック回帰",
   tag: "二項ロジットGLMを確率へ戻し、判断規則と分けて読む",
+  reflection: {
+    question: "ある条件で正答のオッズが2倍になります。もとの正答確率が50%なら、変化後は何%ですか？",
+    answer: "50%のオッズは1です。2倍すると2なので、確率は `2 / (1 + 2)` で約67%です。確率の変化幅は出発点にもよります。",
+  },
   pages: [
     {
       t: "最初に決めるのは、0と1の意味と観測単位",
@@ -51,7 +55,7 @@ println(round.(odds, digits = 3))`,
     {
       t: "Bernoulli個票を明示RNGで作る",
       b: [
-        "学習量 `study` が1標準偏差増えるとログオッズが1.1増える世界を作ります。各人の確率を計算し、その確率で一度ずつ成功・失敗を抽選します。RNGを変数として渡すので再現できます。",
+        "学習量 `study` が1標準偏差増えるとログオッズが1.1増える世界を作ります。各人の確率を計算し、その確率で一度ずつ成功・失敗を抽選します。乱数生成器 `rng` を用意し、同じ環境で同じ順序の抽選を繰り返せるようにします。",
       ],
       code: `using Random, Statistics, Distributions, DataFrames, GLM
 
@@ -63,14 +67,15 @@ true_probability = logistic.(-0.4 .+ 1.1 .* study)
 correct = rand(rng, n) .< true_probability
 individual_df = DataFrame(study = study, correct = correct)
 println((n = n, observed_rate = round(mean(correct), digits = 3)))`,
-      out: `(n = 800, observed_rate = 0.419)`,
+      out: `(n = 800, observed_rate = 0.424)`,
       a: [
         "`rand(rng, n) .< true_probability` は、人ごとに異なる確率のBernoulli抽選です。`correct` は `Bool` のままで `glm` へ渡せます。",
-        "全体の正答率0.419だけでは、学習量ごとの確率曲線は分かりません。生成した真の確率は分析には渡さず、観測された `study` と `correct` だけから復元します。",
+        "800人のうち339人が正解したので、`339 / 800` を小数第3位まで表示すると0.424です。この全体の正答率だけでは、学習量によって正答の確率がどう変わるかは分かりません。次は、観測した `study` と `correct` を使って曲線を推定します。",
       ],
     },
     {
       t: "glmで当てはめ、確率と区間へ戻る",
+      rNote: "Rの `glm(correct ~ study, data = individual_df, family = binomial())` に対応します。Rで予測確率を得るときは `predict(individual_model, newdata = new_people, type = \"response\")` です。Juliaのこの例では `pred.prediction` が確率です。",
       b: [
         "`glm(式, データ, Binomial(), LogitLink())` で二項ロジットモデルを当てはめます。`LogitLink()` は二項familyの既定なので省略できますが、学習中は意図を明示します。",
       ],

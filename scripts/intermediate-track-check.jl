@@ -1,5 +1,5 @@
 #!/usr/bin/env julia
-# 中級編4レッスン(m01〜m04)の数値例・反例・不変量を検証する回帰スクリプト。
+# 中級編と関連補講の数値例・反例・不変量を検証する回帰スクリプト。
 # 公開CI (scripts/run-numeric-checks.jl --public) から実行される。
 
 using Arrow
@@ -418,7 +418,12 @@ sample_var(s::RunningStats) = s.n > 1 ? s.m2 / (s.n - 1) : NaN
         for v in z; s += exp(v - m); end
         return m + log(s)
     end
-    stable_softmax(z::AbstractVector{<:Real}) = exp.(z .- logsumexp_fn(z))
+    function stable_softmax(z::AbstractVector{<:Real})
+        all(isfinite, z) || throw(ArgumentError("finite logits required"))
+        logits = float.(z)
+        w = exp.(logits .- maximum(logits))
+        return w ./ sum(w)
+    end
     function dual_grad!(g::Vector{Float64}, f, x::Vector{Float64})
         xd = Dual.(x, 0.0)
         val = 0.0
@@ -434,18 +439,43 @@ sample_var(s::RunningStats) = s.n > 1 ? s.m2 / (s.n - 1) : NaN
         B_inv = Matrix{Float64}(I, d, d)
         g = zeros(d); g_new = zeros(d)
         fx = dual_grad!(g, f, x)
-        for _ in 1:maxiter
-            norm(g) < 1e-9 && break
+        x_try = similar(x)
+        for iteration in 0:maxiter
+            gnorm = norm(g)
+            if gnorm < 1e-9
+                @info "BFGS converged" iteration fx gnorm
+                return x, fx, gnorm
+            end
+            iteration == maxiter && error("BFGS iteration limit: $iteration, ll=$fx, |g|=$gnorm")
             dir = B_inv * g
-            dot(dir, g) <= 0 && (B_inv .= Matrix{Float64}(I, d, d); dir = copy(g))
-            alpha = 1.0; x_try = similar(x); f_try = -Inf
+            if dot(dir, g) <= 0
+                B_inv = Matrix{Float64}(I, d, d)
+                dir = copy(g)
+            end
+            slope = dot(g, dir)
+            alpha = 1.0
+            accepted = false
+            f_try = -Inf
             while alpha > 1e-10
                 @. x_try = x + alpha * dir
                 f_try = f(x_try)
-                (isfinite(f_try) && f_try >= fx + 1e-4 * alpha * dot(g, dir)) && break
+                gain = alpha * slope
+                # 最適点付近では尤度和の丸めが予想改善量を超える。
+                # その場合に限り、同等の尤度で勾配が小さくなる候補を採用する。
+                noise = 32 * eps(abs(fx))
+                if isfinite(f_try)
+                    if f_try > fx && f_try >= fx + 1e-4 * gain
+                        dual_grad!(g_new, f, x_try)
+                        accepted = all(isfinite, g_new)
+                    elseif gain <= noise && abs(f_try - fx) <= noise
+                        dual_grad!(g_new, f, x_try)
+                        accepted = norm(g_new) < gnorm
+                    end
+                end
+                accepted && break
                 alpha *= 0.5
             end
-            dual_grad!(g_new, f, x_try)
+            accepted || error("BFGS line search failed: iteration=$iteration, ll=$fx, |g|=$gnorm, alpha=$alpha")
             s = x_try .- x; yv = g .- g_new; sy = dot(s, yv)
             if sy > 1e-12
                 rho = 1.0 / sy; Im = Matrix{Float64}(I, d, d)
@@ -453,8 +483,13 @@ sample_var(s::RunningStats) = s.n > 1 ? s.m2 / (s.n - 1) : NaN
             end
             x .= x_try; g .= g_new; fx = f_try
         end
-        return x, fx, norm(g)
     end
+
+    # 浮動小数点で同じ目的関数値になっても、勾配がゼロになる候補を採用する。
+    @test first(bfgs_max(t -> 1e16 - 0.5*t[1]*t[1], [1.0])) == [0.0]
+    @test_throws "iteration limit" bfgs_max(t -> -t[1] * t[1], [1.0]; maxiter = 0)
+    # 不連続な定義域で、すべての候補が非有限なら更新せずに失敗を報告する。
+    @test_throws "line search failed" bfgs_max(t -> t[1] == 0 ? t[1] : -Inf, [0.0])
 
     # 1) OLSの範囲外予測反例と順序ロジットMLE
     rng_m05 = Xoshiro(5101)
@@ -486,6 +521,8 @@ sample_var(s::RunningStats) = s.n > 1 ? s.m2 / (s.n - 1) : NaN
 
     # 3) logsumexp の桁あふれ防止・参照カテゴリ不変性・RPS
     @test all(isnan, exp.([1000.0, 1001.0, 999.0]) ./ sum(exp.([1000.0, 1001.0, 999.0])))
+    @test stable_softmax([1e20, 1e20]) == [0.5, 0.5]
+    @test_throws ArgumentError stable_softmax([NaN, 0.0])
     @test round.(stable_softmax([1000.0, 1001.0, 999.0]); digits = 4) == [0.2447, 0.6652, 0.09]
 
     function mnl_ll(theta::AbstractVector{T}, X::Matrix{Float64}, y::Vector{Int}, K::Int, ref::Int) where {T<:Real}

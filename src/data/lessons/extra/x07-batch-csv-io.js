@@ -5,6 +5,10 @@ export default {
   id: "batch-csv-io",
   title: "複数CSVと分析成果物の入出力",
   tag: "列挙・schema・入力元・結果表を一つの検証経路にする",
+  reflection: {
+    question: "3つのCSVを結合したあと、気になる行がどのファイルから来たかをどう調べますか？",
+    answer: "読み込み時に入力元を示す列を残しておきます。ファイル別の行数も数えておくと、読み落としや重複に気づけます。",
+  },
   pages: [
     {
       t: "一括読込は、ファイルを多く開くことではない",
@@ -350,7 +354,7 @@ println((same = isequal(restored, condition_summary),
       afterPage: "vcatの列契約とsourceを明示する",
       q: "全DataFrameが同じ列集合を持つことを要求するvcatのcols指定を入力してください。",
       code: `data = vcat(parts...; cols = 〔?〕)`,
-      accept: [":setequal", "setequal"],
+      accept: [":setequal"],
       show: ":setequal",
       why: "`:setequal`は列順を問わず同じ列名集合を要求します。`:union`は欠けた列をmissingで補います。",
       hint: "集合が等しいことを表すSymbolです。",

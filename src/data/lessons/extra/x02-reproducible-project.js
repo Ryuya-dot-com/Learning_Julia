@@ -5,30 +5,34 @@ export default {
   id: "reproducible-research-project",
   title: "再現可能な研究プロジェクト",
   tag: "環境・schema・経路・実行記録を一つにつなぐ",
+  reflection: {
+    question: "別の人のPCでデータファイルが見つかりません。保存場所の書き方をどう確認しますか？",
+    answer: "自分のPCだけで通じる絶対パスや起動場所への依存がないか調べます。スクリプトのある場所を基準に `joinpath` で組み立てると、フォルダごと移せます。",
+  },
   pages: [
     {
-      t: "再現性は、同じ数字が出たことだけではない",
+      t: "共同研究者が自分のPCで同じ分析をするには？",
       b: [
-        "再現可能な分析とは、第三者が『どの入力を、どの環境とコードで、どの検査を通して、どの成果物へ変えたか』を追跡できる分析です。同じp値を手で再入力した資料は、計算結果が同じでも再現可能なworkflowではありません。",
-        "この補講では、「データの整形・保存・再利用」で分けたraw・derived・code・output・metadataを一本の実行経路へ結びます。新しいパッケージは増やさず、Julia標準機能と `CSV.jl`・`DataFrames.jl` で小さな研究プロジェクトを組み立てます。",
-        "目標は『自分のPCでもう一度動いた』より厳しく、別の作業directory、新しいJulia process、既知のenvironmentから再実行しても、入力と成果物の対応を監査できる状態です。",
+        "研究室の仲間に、反応時間の平均をまとめた表を送ったとします。「誤答も入れて計算し直せますか」と聞かれたら、表のほかに何を渡せばよいでしょうか。",
+        "まず、どの記録を使い、どの行を除き、何を計算したかが分かるように、データとコードをそろえます。さらに、Juliaやパッケージの版と、どこでどのコマンドを実行するかを書き添えます。",
+        "この補講では、元の記録を残したまま、表や図を作り直せる研究フォルダを組み立てます。最後に、別の場所にフォルダを移しても、同じ入力から同じ結果を得られるかを確かめます。",
       ],
     },
     {
-      t: "一つの研究に、一つのenvironmentを置く",
+      t: "研究ごとにパッケージの環境を分ける",
       b: [
-        "`Project.toml` は直接使うパッケージやバージョン条件(compat)など、プロジェクトの意図を記述します。`Manifest.toml` は直接・間接依存を含む解決済みの完全な一覧です。研究分析では実行環境そのものを固定するため両方をバージョン管理し、`Manifest.toml` は `Pkg` に生成・更新させて手編集しません。",
-        "共同研究者はproject rootでenvironmentをinstantiateしてから分析を実行します。`activate`だけでは未導入packageを取得しないため、初回準備と通常実行を区別します。package更新は分析途中に無意識に行わず、別branchで数値検証後に反映します。",
+        "ある研究のためにパッケージを更新したら、別の研究で同じコードが動かなくなることがあります。どのパッケージをどの版で使うかを、研究フォルダごとに記録します。この組み合わせを環境と呼びます。",
+        "`Project.toml` は直接使うパッケージや版の条件を、`Manifest.toml` はそれらが必要とするパッケージも含めた具体的な版を記録します。どちらもGitに保存します。`Manifest.toml` の作成と更新はJuliaのパッケージ管理ツール `Pkg` に任せます。",
+        "共同研究者からこの2ファイルを受け取ったら、両方があるフォルダでターミナルを開き、`julia` と入力します。次の3行は `julia>` で実行してください。`activate` は環境を選び、`instantiate` はその環境に必要なものをそろえます。",
       ],
-      code: `# 初回準備: Julia REPLのpackage mode
-(@v1.12) pkg> activate .
-(MyStudy) pkg> instantiate
-
-# 通常実行: project rootから新しいprocessで
-julia --project=. code/run_analysis.jl`,
+      code: `using Pkg
+Pkg.activate(".")
+Pkg.instantiate()`,
+      rNote: "Rで `renv.lock` からパッケージを復元する `renv::restore()` に近い操作が `Pkg.instantiate()` です。分析のコードでは、使うパッケージを `using CSV` のように読み込みます。",
       a: [
-        "`--project=.`の`.`はcommandを起動したdirectoryです。公開手順には『project rootへ移動して実行』まで書きます。自動実行では、より堅牢な`--project=@.`で親directoryのProject.tomlを探索する方法もあります。",
+        "準備ができたら `exit()` でターミナルに戻ります。次のページで紹介する構成なら、そこで `julia --project=. code/run_analysis.jl` と入力して分析を実行します。`.` は今いるフォルダです。新しい版を試すときはGitで作業用のブランチを作り、更新前と同じ入力で結果を比べます。",
       ],
+      reportGuide: true,
     },
     {
       t: "役割でdirectoryを分け、入口を一つにする",
@@ -280,7 +284,7 @@ julia --project=. code/run_stan_bridge.jl`,
       lang: "ターミナル",
       download: {
         path: "templates/reproducible-study-template.tar",
-        label: "研究project templateをdownload (.tar)",
+        label: "研究用テンプレートを保存 (.tar)",
       },
       a: [
         "展開機能つきfile managerを使っても構いません。公開合成例を実データで上書きせず、READMEに従って`data/raw/`へ別fileとして置きます。schema、dictionary、study.toml、primary key、欠測・除外規則、privacy方針も研究固有の定義へ変更してください。",
@@ -291,23 +295,23 @@ julia --project=. code/run_stan_bridge.jl`,
   ex: [
     {
       k: "choice",
-      afterPage: "一つの研究に、一つのenvironmentを置く",
-      q: "研究projectのProject.tomlとManifest.tomlの説明として最も適切なのはどれですか？",
+      afterPage: "研究ごとにパッケージの環境を分ける",
+      q: "共同研究者に `Project.toml` と `Manifest.toml` を渡します。2つのファイルにはそれぞれ何が記録されていますか？",
       opts: [
-        "Projectは直接依存とcompatなどを表し、Manifestは解決済みの直接・間接依存を記録する",
-        "Projectは生の参加者実験データを格納し、Manifestは推定後の回帰係数とp値の表だけを保存する",
-        "Manifestだけを毎回テキストエディタで手編集して管理し、Projectは不要なので実行ごとに削除する",
+        "Projectには直接使うパッケージや版の条件、Manifestには間接的に使うものも含めた具体的な版",
+        "Projectには参加者ごとの実験データ、Manifestには回帰係数やp値などの分析結果",
+        "Projectにはパッケージの具体的な版がすべて入り、Manifestには直接使うパッケージの名前だけ",
       ],
       ans: 0,
-      why: "両方をversion管理し、ManifestはPkgに生成・更新させます。environment固定とdata保存は別の層です。",
-      hint: "projectの意図と、解決された依存graphを分けます。",
+      why: "`Project.toml` は研究で使いたいパッケージを示し、`Manifest.toml` にはJuliaが選んだ具体的な組み合わせが残ります。分析に使うデータは別に用意します。",
+      hint: "CSVを読み込むパッケージがさらに別のパッケージを使うとき、その版まで記録するのはどちらでしょうか。",
     },
     {
       k: "fill",
       afterPage: "pwdではなく、scriptの場所からpathを作る",
       q: "code/run_analysis.jlの場所を基準にproject rootを作ります。空欄へ入るmacroを入力してください。",
       code: `const PROJECT_ROOT = normpath(joinpath(〔?〕, ".."))`,
-      accept: ["@__dir__", "@__dir__()"],
+      accept: ["@__DIR__", "@__DIR__()"],
       show: "@__DIR__",
       why: "保存されたscript内の`@__DIR__`は、そのfileが置かれたdirectoryを基準にします。",
       hint: "現在の作業directoryを返すpwdではなく、source fileの場所を使います。",

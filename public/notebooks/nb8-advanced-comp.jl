@@ -15,9 +15,11 @@ end
 md"""
 # NB8: 上級編（動的モデル・MCMC・計算統計）の演習ノート
 
-時間に沿って状態が変化する**常微分方程式（RK4）・ドリフト拡散モデル（DDM）・状態空間カルマンフィルタ**、そして勾配を使って事後分布を探索する**ハミルトニアンモンテカルロ（HMC）**や**階層順序・混合ロジットモデル**、**特異値分解によるコレスポンデンス分析（CA・MCA）**、**正則化EMとハイブリッド微分方程式（SciML / UDE）**、**較正曲線・位相平面の診断可視化**を標準ライブラリだけで実装し、解析解や基準実装と照合します。
+**最初に試すこと**　時間を同じ幅で区切っても、計算方法によって答えはどれくらい変わるでしょうか。課題1では学習曲線を2通りの方法で求め、時刻5での値を式から直接求めた `exact_val_nb8` と比べます。どちらの誤差が小さいかを確かめましょう。
 
-先にWeb教材の「微分方程式と動的システム」「確率過程と反応時間モデル（DDM）」「状態空間モデルとカルマンフィルタ」「MCMCとハミルトニアンモンテカルロの原理」「階層順序モデルと離散選択・IIA」「コレスポンデンス分析と多重コレスポンデンス分析（MCA）」「潜在クラスタEM・逆伝播と科学機械学習（SciML）」「計算統計・動的モデルの診断可視化：事後予測・較正・位相平面」を読むことを勧めます。
+課題2と3では反応時間や時間とともに動く状態を扱います。その後は、乱数を使った推定、選択データの分析、カテゴリ間の関係、集団の分類、モデルの予測を確かめる図に進みます。
+
+課題1で迷ったら、Web教材の「微分方程式と動的システム」で、変化の速さから次の時刻の値を求める例を読み返しましょう。
 
 `# TODO` のセルを書きかえ、下の判定セルが `✅` になることを確認してください。
 """
@@ -414,7 +416,7 @@ elseif clmm_choice_summary isa NamedTuple &&
            isapprox(clmm_choice_summary.iia_train, 1.0 / 3.0; atol = 1e-12) &&
            isapprox(clmm_choice_summary.mixed_train, ref_mix; atol = 1e-9) &&
            clmm_choice_summary.mixed_train > 0.45
-            md"✅ **正解!** 15点Gauss–Hermite求積で反復順序データの周辺対数尤度 `-501.91` を高速・厳密に評価し、さらにバス共有のランダム効用を入れることで電車シェアが `0.333`（IIA）から約 `0.47` へ保たれることも確認できました。"
+            md"✅ **正解!** 15点Gauss–Hermite求積による周辺対数尤度の近似値は $(round(ref_ll; digits = 2)) です。バスに共通のランダム効用を入れると、電車の選択確率は `1/3` から約 $(round(ref_mix; digits = 3)) になります。求積点数を増やしたときの変化も確認しましょう。"
         else
             md"🤔 `weights = (F.vectors[1, :]).^2`、参加者ごとの `log.(weights) .+ subj_ll[s, :]` に対する `logsumexp_nb8`、および `15 × 15` 格子での `weights[a] * weights[b] / (1 + 2 * exp(6.0 * (nodes[b] - nodes[a])))` の和を確認してください。"
         end
@@ -429,7 +431,7 @@ md"""
 
 `LinearAlgebra` の `svd` を使って、「総慣性 `Σ σ_k²` が `χ² / n` に一致する」ことと、MCAのBurt行列・Benzécri慣性補正を確認します。
 
-1. `4 × 4` 分割表 `ca_tab_nb8`（総度数 `n = 400`）に対して、標準化残差行列 `S = Diagonal(1 ./ sqrt.(r)) * (P .- r * c') * Diagonal(1 ./ sqrt.(c))` の `svd(S)` から総慣性 `ca_inertia = sum(F.S[1:3] .^ 2)` と `ca_chi2 = n * ca_inertia` を求める
+1. `4 × 4` 分割表 `ca_tab_nb8`の総度数は `n = sum(ca_tab_nb8)`（320）です。途中で丸めずに、標準化残差行列 `S = Diagonal(1 ./ sqrt.(r)) * (P .- r * c') * Diagonal(1 ./ sqrt.(c))` の `svd(S)` から総慣性 `ca_inertia = sum(F.S[1:3] .^ 2)` と `ca_chi2 = n * ca_inertia` を求める
 2. `180 × 15` の指示行列 `Z_mca_nb8`（`Q = 5` 項目×各3水準）に対して、同じ手順で `K = 15 - 5 = 10` 個の主慣性 `eig` を求め、Burt行列 `B = Z_mca_nb8' * Z_mca_nb8` の上位10主慣性との最大絶対差 `burt_eig_gap = maximum(abs.(eig_B[1:10] .- eig .^ 2))` を確認する
 3. `eig` の上位2軸の素の寄与率 `raw_2d = sum(eig[1:2]) / sum(eig)` と、閾値 `1 / Q = 0.2` を超える固有値に対する Benzécri 修正固有値 `benz[k] = ((Q / (Q - 1)) * (eig[k] - 1 / Q))^2` の上位2軸寄与率 `benz_2d = sum(benz[1:2]) / sum(benz)` を求める
 
@@ -481,7 +483,7 @@ elseif ca_mca_summary isa NamedTuple &&
            ca_mca_summary.burt_eig_gap >= 0.0 && ca_mca_summary.burt_eig_gap < 1e-12 &&
            isapprox(ca_mca_summary.raw_2d, sum(ez[1:2]) / sum(ez); atol = 1e-10) &&
            isapprox(ca_mca_summary.benz_2d, sum(benz[1:2]) / sum(benz); atol = 1e-10)
-            md"✅ **正解!** `svd` 1回で `χ² = 230.48` が完全に直交分解され、MCAでは素の2軸寄与率 `41.2%` が Benzécri 補正で `89.5%` の実質2因子構造を表すことも確認できました。"
+            md"✅ **正解!** `svd` 1回で χ² = $(round(ref_chi2; digits = 2)) が完全に直交分解され、MCAでは素の2軸寄与率 `41.2%` が Benzécri 補正で `89.5%` の実質2因子構造を表すことも確認できました。"
         else
             md"🤔 `P = M ./ sum(M)` の標準化残差 `Diagonal(1 ./ sqrt.(r)) * (P .- r * c') * Diagonal(1 ./ sqrt.(c))` と、`lam > 1/5` に対する `((5/4) * (lam - 0.2))^2` を確認してください。"
         end
@@ -706,7 +708,7 @@ md"""
 2. Euler–Maruyama法の `sqrt(dt)` スケーリングを守り、DDMの反応時間と選択確率を同時生成する
 3. カルマンフィルタで測定誤差を分離しながら周辺対数尤度を同時に計算する
 4. 対数事後密度の勾配を使ったLeapfrog HMCで相関の強い事後分布を効率よく探索し、`ESS` と `divergence` を診断する
-5. Gauss–Hermite求積で順序混合モデル（CLMM）の周辺対数尤度と混合ロジットの選択確率を厳密に数値積分する
+5. Gauss–Hermite求積で順序混合モデル（CLMM）の周辺対数尤度と混合ロジットの選択確率を数値積分で近似する
 6. 標準化残差行列の特異値分解（`svd`）でコレスポンデンス分析とMCAの主慣性・Burt行列・Benzécri補正を統一的に計算する
 7. 正則化ガウス混合EMと、微分方程式・ニューラルネットを融合するUDEで外挿と未知法則復元を行う
 8. 確率較正曲線（ECE）で `ROC-AUC` の盲点を補い、2次元位相平面のセパラトリクス分岐を検算する

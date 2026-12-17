@@ -89,14 +89,14 @@ describe("分布の推定と予測診断の学習契約", () => {
     expect(lessonSource).toContain("https://juliastats.org/Distributions.jl/stable/fit/");
     expect(lessonSource).toContain("https://docs.julialang.org/en/v1/stdlib/Random/");
     expect(probability).toContain("分布の推定と予測診断");
-    expect(notebook).toContain("課題7: 観測dataへLogNormal分布を当てはめる");
-    expect(notebook).toContain("課題8: 同じ標本サイズのreplicate dataを2000回作る");
+    expect(notebook).toContain("課題7: 観測データへLogNormal分布を当てはめる");
+    expect(notebook).toContain("課題8: 同じ件数の模擬データを2000回作る");
     expect(notebook).toContain("課題9: q95と最大値を予測区間へ戻す");
     expect(notebook).toContain("predictive_check = missing");
     expect(notebookChecker).toContain('"nb2-stats.jl" => 12');
     expect(roadmap).toContain("分布の推定と予測診断(公開中)");
-    expect(roadmap).toContain("分布を当てはめ、予測で反証する(公開中)");
-    expect(roadmap).toContain("拡充スプリント・P0〜P1完了");
+    expect(read("validation/maintenance-roadmap.html")).toContain("分布を当てはめ、予測で反証する(公開中)");
+    expect(read("validation/maintenance-roadmap.html")).toContain("拡充スプリント・P0〜P1完了");
     expect(readme).toContain("分布選択・推定・予測診断");
   });
 });

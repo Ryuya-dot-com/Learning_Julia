@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 294" width="440" height="294" role="img" aria-label="対象に視線が向く予測確率（%）">
+  <title>対象に視線が向く予測確率（%）</title>
+  <rect width="440" height="294" rx="10" fill="#FFFFFF"/>
+<g font-family="system-ui,sans-serif" fill="#192e41" font-size="16">
+<text x="16" y="26" font-weight="bold">対象に視線が向く予測確率（%）</text>
+<path d="M62 228.0H407" stroke="#6b7885"/>
+<text x="54" y="228.0" dy="5" text-anchor="end">0</text>
+<path d="M62 188.0H407" stroke="#d6dfe3"/>
+<text x="54" y="188.0" dy="5" text-anchor="end">20</text>
+<path d="M62 148.0H407" stroke="#d6dfe3"/>
+<text x="54" y="148.0" dy="5" text-anchor="end">40</text>
+<path d="M62 108.0H407" stroke="#d6dfe3"/>
+<text x="54" y="108.0" dy="5" text-anchor="end">60</text>
+<path d="M62 68.0H407" stroke="#d6dfe3"/>
+<text x="54" y="68.0" dy="5" text-anchor="end">80</text>
+<text x="62.0" y="251" text-anchor="middle">0</text>
+<text x="148.2" y="251" text-anchor="middle">500</text>
+<text x="234.5" y="251" text-anchor="middle">1000</text>
+<text x="320.8" y="251" text-anchor="middle">1500</text>
+<text x="407.0" y="251" text-anchor="middle">2000</text>
+<polyline points="62.0,187.1 79.2,184.6 96.5,181.7 113.8,178.1 131.0,173.2 148.2,166.8 165.5,158.5 182.8,148.5 200.0,137.6 217.2,126.9 234.5,117.3 251.7,109.6 269.0,104.0 286.2,100.2 303.5,97.8 320.8,96.6 338.0,96.1 355.2,96.1 372.5,96.5 389.8,97.2 407.0,98.0" fill="none" stroke="#08685e" stroke-width="3.2" stroke-dasharray="none"/>
+<polyline points="62.0,190.6 79.2,183.5 96.5,174.5 113.8,162.6 131.0,147.3 148.2,129.7 165.5,112.7 182.8,99.0 200.0,90.0 217.2,85.5 234.5,84.9 251.7,86.9 269.0,90.6 286.2,94.7 303.5,98.4 320.8,100.9 338.0,102.1 355.2,101.9 372.5,100.6 389.8,98.5 407.0,96.1" fill="none" stroke="#9f411c" stroke-width="3.2" stroke-dasharray="7 4"/>
+<text x="16" y="52" fill="#08685e">A 実線</text><text x="100" y="52" fill="#9f411c">B 破線</text>
+<text x="225" y="281" text-anchor="middle">語の開始からの時間（ms）</text>
+</g></svg>

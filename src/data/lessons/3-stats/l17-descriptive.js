@@ -5,6 +5,10 @@ export default {
   id: "descriptive-statistics",
   title: "記述統計の深掘り",
   tag: "平均だけでは見えないもの",
+  reflection: {
+    question: "5つの正の値を小さい順に並べ、最大値だけを2倍にしました。中央値はどうなりますか？",
+    answer: "3番目の値が変わらないので中央値は同じです。合計が増えるため平均は大きくなります。",
+  },
   pages: [
     {
       t: "平均だけでは足りない",
@@ -61,6 +65,7 @@ println(median(rt2))`,
     },
     {
       t: "四分位数で散らばりを見る",
+      rNote: "Rで `rts <- c(498, 505, 512, 520, 531, 545, 560, 578, 590, 610, 625, 680)` として、`quantile(rts, c(0.25, 0.75))` を試すと、同じ518と595が得られます。Juliaで2つまとめて求めるなら `quantile(rts, [0.25, 0.75])` です。",
       b: [
         "中央値が「まん中」なら、四分位数(しぶんいすう)は「下から4分の1の地点」「4分の3の地点」です。`quantile` に割合を渡して求めます。",
       ],
@@ -77,8 +82,9 @@ println(quantile(rts, 0.75))`,
     {
       t: "describe で表全体を一望する",
       b: [
-        "ここまでは1列ずつ見てきました。DataFrame なら `describe` が全列の要約を一撃で出してくれます。分析を始めるとき、まず最初に打つ命令です。",
+        "ここまでは1列ずつ見てきました。`describe(df)` は、表の各列を1行ずつにまとめます。配布CSVを `pwd()` で表示されるフォルダに置き、全12試行の反応時間を表す `rt` の行を探してください。",
       ],
+      download: { path: "data/rt_data.csv", label: "反応時間の表を保存（rt_data.csv）" },
       code: `using CSV, DataFrames
 df = CSV.read("rt_data.csv", DataFrame)
 println(describe(df))`,
@@ -138,6 +144,19 @@ println(describe(df))`,
         },
       ],
       hint: "3つ目は、本文の `describe` の出力表をもう一度見てみましょう。空欄になっていた場所があります。",
+    },
+    {
+      k: "fill",
+      q: "原稿には「5試行の中央値」と書いてあります。外れた値も含めて5件すべてを使い、原稿と計算が一致するように関数名を直してください。",
+      code: `using Statistics
+rt = [498, 505, 512, 520, 2400]
+median_ms = 〔?〕(rt)
+println(median_ms)`,
+      initial: "mean", show: "median", accept: ["median"],
+      before: "887.0", after: "512.0",
+      placeholder: "中央値を求める関数",
+      hint: "値は小さい順に並んでいます。5件の中央に来る3番目の値を求める関数です。",
+      why: "`median_ms` と名付けても `mean` が返すのは平均です。並べたときの中央は512ミリ秒です。2400をさらに大きくしても、この例の中央値は変わりません。",
     },
   ],
 };

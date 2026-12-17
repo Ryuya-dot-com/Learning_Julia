@@ -5,6 +5,10 @@ export default {
   id: "chisq-loglinear-exact",
   title: "カイ二乗分析の深化：適合度・正確検定・対数線形モデル",
   tag: "割合入力の罠、R×Cモンテカルロ正確検定、傾向検定、Poisson対数線形・準独立モデルを実装する",
+  reflection: {
+    question: "賛成60%、反対40%という報告だけで、適合度検定の入力を60人と40人にできますか？",
+    answer: "合計人数が必要です。10人なら6人と4人、1000人なら600人と400人です。割合が同じでも、度数が変わると検定結果は変わります。",
+  },
   pages: [
     {
       t: "適合度検定と「割合を度数として渡す罠」：Pearson χ² と尤度比 G²",
@@ -216,7 +220,7 @@ println("実測遷移表の準独立: ", ipf_quasi_indep(trans_obs, mask_offdiag
     〔?〕(rng, col_pool)
     # 行ごとの件数ずつ切り出して分割表を再構成する
 end`,
-      accept: ["shuffle!", "random.shuffle!"],
+      accept: ["shuffle!", "Random.shuffle!"],
       show: "shuffle!",
       why: "`shuffle!(rng, col_pool)` は配列 `col_pool` の要素（各列の合計個数ぶん並んだ列番号）をその場でランダムに並び替えるため、行合計と列合計の両方を厳密に保ったランダム分割表を高速に生成できます。",
       hint: "トランプを混ぜる英語 `shuffle` に、配列を直接書き換える `!` が付いた関数です。",

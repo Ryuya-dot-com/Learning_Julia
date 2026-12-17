@@ -5,20 +5,40 @@ export default {
   id: "dataframes-introduction",
   title: "CSV.jl & DataFrames.jl 入門",
   tag: "実データを表として読みこむ",
+  reflection: {
+    question: "反応時間の表が12行でした。参加者が12人いるかをどう確かめますか？",
+    answer: "`df.id` で参加者番号の列を見ます。配布例ではP01、P02、P03が4回ずつ出てきます。1行は1試行で、参加者は3人です。",
+  },
   pages: [
     {
-      t: "ついに実データへ",
+      t: "練習用CSVを用意する",
+      rNote: "Rの `getwd()` はJuliaの `pwd()`、`file.exists(\"rt_data.csv\")` は `isfile(\"rt_data.csv\")` に対応します。RとJuliaで作業フォルダが同じとは限りません。",
       b: [
-        "このレッスンでは、CSVファイルを読みこんで、列を選び、行を絞りこめるようになります。",
-        "使うパッケージは `CSV.jl` と `DataFrames.jl` の2つ。「Juliaを手元に入れる」の手順で `] add CSV DataFrames` と入れておきましょう(Excelファイルは `XLSX.jl` という別パッケージで読めます)。",
-        "練習用のデータは、ストループ課題ふうの反応時間データ rt_data.csv です。このサイトの data/rt_data.csv からダウンロードできます(ホームの「演習ノート」を開くと、自動で読みこまれます)。",
+        "CSVは表の値をカンマで区切って保存したファイルです。下のボタンから `rt_data.csv` を保存しましょう。練習用の表は参加者3人が4回ずつ答えた12行で、1行が1回の試行です。",
+        "Juliaの対話画面で `]` を押し、`pkg>` が見えたら `add CSV DataFrames` と入力します。追加が終わったら空の入力欄で Backspace を押し、`julia>` に戻ります。",
+        "`pwd()` と入力すると、Juliaが今ファイルを探すフォルダがわかります。そこにCSVを置き、下の2行を実行してください。",
+      ],
+      download: { path: "data/rt_data.csv", label: "反応時間の表を保存（rt_data.csv）" },
+      code: `println(isfile("rt_data.csv"))
+println(pwd())`,
+      a: [
+        "1行目が `true` なら準備完了です。`false` なら2行目のフォルダと、保存したファイル名を確認します。`rt_data (1).csv` のように名前が変わっていないかも見てください。",
+        "演習ノートを使う場合は、ノートが同じデータを読み込みます。ここからの例はJuliaの対話画面で上から順に実行します。",
       ],
     },
     {
       t: "CSV.read で表になる",
-      b: ["CSVファイルを読みこむと、DataFrame(データフレーム)という「表」になります。`first(df, 3)` は先頭3行の取り出しです。"],
+      screen: "csv",
+      rCode: `df <- read.csv("rt_data.csv")
+head(df, 3)
+dim(df)`,
+      rNote: "Rでは `read.csv` で同じファイルを読み込みます。`head(df, 3)` は `first(df, 3)`、`dim(df)` は `size(df)` に対応します。RとJuliaで列の型の推測が異なる場合があります。",
+      b: [
+        "1行目でファイルを読む道具と表を扱う道具を読み込みます。2行目でCSVを `DataFrame`（表）として読み、`df` と名づけます。`first(df, 3)` は先頭3行を取り出します。",
+        "行末の `;` は、対話画面で途中の結果を表示しないための記号です。表全体は `df` に残ります。",
+      ],
       code: `using CSV, DataFrames
-df = CSV.read("rt_data.csv", DataFrame)
+df = CSV.read("rt_data.csv", DataFrame);
 println(first(df, 3))`,
       out: `3×4 DataFrame
  Row │ id       cond     rt       correct
@@ -28,11 +48,13 @@ println(first(df, 3))`,
    2 │ P01      cong       498.2     true
    3 │ P01      incong     560.4     true`,
       a: [
-        "参加者ID、条件、反応時間、正誤の4列が読みこまれました。2行目に出ている `String3` や `Float64` は各列の型です——「データの型」の知識がここで生きています。`size(df)` と打てば `(12, 4)`(12行4列)が返ります。",
+        "列名の下には値の種類が表示されます。`String3` は短い文字列、`Float64` は小数を扱える数値の型です。",
+        "列は左から、参加者 `id`、条件 `cond`、反応時間 `rt`（ミリ秒）、正解したかどうか `correct` です。`cong` は文字の意味と色が一致、`incong` は不一致を表します。",
       ],
     },
     {
       t: "列を選ぶ: select と「:列名」",
+      rNote: "Rの `df$rt` にあたるのがJuliaの `df.rt` です。`select(df, :rt)` は1列の表を返します。数値のベクトルをそのまま使いたいときは `df.rt` を選びます。",
       b: [
         "列の名前は `:id` のようにコロンを付けて書きます。この `:名前` は「列を指す名札」の記号(シンボルと呼びます)で、DataFrames ではこの書き方が標準です。",
       ],
@@ -46,10 +68,12 @@ println(first(df, 3))`,
    3 │ P01        560.4`,
       a: [
         "`select(df, :id, :rt)` で id と rt の2列だけの表になりました。1列だけを配列として取り出すなら `df.rt` とも書けます。",
+        "`work = df.rt` で取り出した配列は表と共有しています。元の列を残して値を書き換えたいときは `work = copy(df.rt)` とします。補講「元データも変わった？」で試してみましょう。",
       ],
     },
     {
       t: "行を絞りこむ",
+      rNote: "欠損のないこの表では、Rの `df[df$rt > 600, ]` と同じ2行が残ります。Juliaでは行ごとに比較する `.>` と、全列を残す `:` に注目しましょう。",
       b: [
         "「600ミリ秒をこえた試行だけ」のような行の絞りこみは、「ドット記法(ブロードキャスト)」と組み合わせて書けます。",
       ],
@@ -67,7 +91,7 @@ println(slow)`,
         cap: "左：select(df, :id, :rt) はコロン付きの列名（シンボル）で縦方向の列を選ぶ。右：df[df.rt .> 600, :]（または subset）は条件に合う横方向の行を絞りこむ。",
       },
       a: [
-        "読み方は「df のうち、rt が600をこえる行の、すべての列(`:`)」。`df.rt .> 600` が各行の true/false を作り、true の行だけが残ります。同じことは `subset(df, :rt => ByRow(>(600)))`(「rt列を1行ずつ見て600より大きい行を残す」というDataFrames流の書き方)でも書けます。",
+        "`df[行, 列]` の順です。`df.rt .> 600` は行ごとに600をこえるかを調べます。`true` になった2行を残し、カンマの後の `:` ですべての列を選びます。",
       ],
     },
   ],
@@ -84,7 +108,7 @@ println(slow)`,
       k: "fill",
       q: "読みこんだデータを「表」として受け取ります。空欄〔?〕に入る型の名前を入力しましょう。",
       code: `df = CSV.read("rt_data.csv", 〔?〕)`,
-      accept: ["dataframe"],
+      accept: ["DataFrame"],
       show: "DataFrame",
       why: "`DataFrame` を渡すと表形式で受け取れます。パッケージ名は DataFrames(複数形)、型の名前は DataFrame(単数形)です。",
       hint: "データフレーム、を英語のまま書きます。大文字の位置に注意。",
@@ -119,6 +143,20 @@ println(slow)`,
       ans: 0,
       why: "601.3 と 624.9 の2試行だけが600ミリ秒をこえていました。条件に合う行だけが残ります。",
       hint: "本文の「行を絞りこむ」の実行結果を見返しましょう。",
+    },
+    {
+      k: "fill",
+      q: "正解した行だけを残すつもりが、反応時間の長い2行だけになりました。正解を示す真偽値の列をそのまま使って、行の選び方を直してください。",
+      code: `using CSV, DataFrames
+df = CSV.read("rt_data.csv", DataFrame)
+correct_trials = df[〔?〕, :]
+println(size(correct_trials))`,
+      trials: true,
+      initial: "df.rt .> 600", show: "df.correct", accept: ["df.correct"],
+      before: "(2, 4)", after: "(10, 4)",
+      placeholder: "正解を示す列",
+      hint: "`df.rt` は反応時間です。正解なら `true` になっている列を `df.列名` で指定します。",
+      why: "正解した10試行を残すには `df.correct` を使います。元の条件だと601.3ミリ秒の誤答が入り、512.5ミリ秒の正解が落ちます。行数と具体的な試行の両方で確かめられます。",
     },
   ],
 };

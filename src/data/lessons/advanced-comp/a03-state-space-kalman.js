@@ -4,6 +4,10 @@ export default {
   id: "state-space-kalman-filter",
   title: "状態空間モデルとカルマンフィルタ",
   tag: "見えない状態の時間変化と測定誤差を分離する",
+  reflection: {
+    question: "新しい観測の誤差が大きいと分かったら、直前の予測をどれだけ修正しますか？",
+    answer: "予測の不確かさが同じなら、観測誤差が大きいほど観測値に合わせた修正は小さくなります。この重みを決めるのがカルマンゲインです。",
+  },
   pages: [
     {
       t: "時系列のギザギザは「本当に変化した」のか「測定誤差」なのか",
@@ -129,7 +133,7 @@ println((true_ll  = round(kf_true.loglik, digits = 1),
       k: "fill",
       q: "カルマンフィルタで予測値 `x_pred` と観測値 `y[t]` のずれ（イノベーション）`innov = y[t] - x_pred` およびカルマンゲイン `K` を使って、フィルタ推定値 `x_curr` を更新する式を完成させましょう。",
       code: `x_curr = x_pred + 〔?〕 * innov`,
-      accept: ["k"],
+      accept: ["K"],
       show: "K",
       why: "予測値 `x_pred` に対して、予測誤差 `innov` にカルマンゲイン `K` を掛けた分だけ補正を加えるのがカルマンフィルタの状態更新式です。",
       hint: "1文字のゲイン変数名です。",

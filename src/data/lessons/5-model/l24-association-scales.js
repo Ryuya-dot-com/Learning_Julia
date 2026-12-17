@@ -4,6 +4,10 @@ export default {
   id: "scale-aware-association",
   title: "尺度に応じた関連指標",
   tag: "連続・2値・順序データとクロス集計を読み分ける",
+  reflection: {
+    question: "`x` が1から10まで、`y = x³` なら、順位の相関が1でも直線関係と言えますか？",
+    answer: "値の順序は完全に一致する一方、`x` が1増えたときの `y` の増加量は変わります。散布図では曲線になります。",
+  },
   pages: [
     {
       t: "係数名より先に、何を観測したかを確認する",
@@ -15,7 +19,9 @@ export default {
     },
     {
       t: "Pearson・Spearman・Kendallは別の問いに答える",
+      rNote: "Rで `x <- 1:10`、`y <- x^3` と置きます。`cor(x, y, method = \"spearman\")` は `corspearman(x, y)`、`method = \"kendall\"` は `corkendall(x, y)` に対応します。この例ではどちらも1です。",
       b: [
+        "手元で試す場合は、使っている環境の `pkg>` で `add StatsBase HypothesisTests DataFrames CategoricalArrays StatsModels GLM` を実行し、`julia>` に戻ります。ここではまず、順位を扱う `StatsBase` を使います。",
         "Pearsonは元の数値尺度での直線的な共変動を測ります。Spearmanは値を順位へ変換したPearson相関で、単調に増える関係を捉えます。Kendallは観測ペアの順序が一致するかを基礎にします。係数の数値を同じ効果量として単純に横並びにはできません。",
         "次の `y = x³` は完全に単調ですが直線ではありません。順位は完全に一致するのでSpearmanとKendallは1、Pearsonは1より小さくなります。どれが正しいかではなく、直線性を問うか単調性を問うかが違います。",
       ],

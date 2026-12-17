@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 540 300" width="540" height="300" role="img" aria-labelledby="title desc">
+  <title id="title">差が小数のとき、遅れはどんな型で返る？</title>
+  <desc id="desc">差が40.0のときは両方ともFloat64。差がマイナス10.0のとき、lateはInt64の0、delayはFloat64の0.0を返す。</desc>
+  <rect width="540" height="300" rx="12" fill="white"/>
+  <g text-anchor="middle" font-family="'Hiragino Sans','Yu Gothic',sans-serif" font-size="20" font-weight="600" fill="#2a2733">
+    <text x="270" y="34" font-size="23">同じ差を2つの関数に渡す</text>
+    <text x="79" y="78">差 d</text>
+    <text x="235" y="78">late(d)</text>
+    <text x="422" y="78">delay(d)</text>
+    <g fill="#f3ecf7">
+      <rect x="147" y="92" width="176" height="76" rx="10"/>
+      <rect x="334" y="92" width="176" height="76" rx="10"/>
+      <rect x="334" y="178" width="176" height="76" rx="10"/>
+    </g>
+    <rect x="147" y="178" width="176" height="76" rx="10" fill="#fbf0d8"/>
+    <g font-family="Menlo,monospace" font-size="24">
+      <text x="79" y="139">40.0</text>
+      <text x="79" y="224">−10.0</text>
+      <text x="235" y="122">40.0</text><text x="422" y="122">40.0</text>
+      <text x="235" y="208">0</text><text x="422" y="208">0.0</text>
+      <g fill="#6d3e86" font-size="21">
+        <text x="235" y="152">Float64</text><text x="422" y="152">Float64</text>
+        <text x="235" y="238" fill="#6c4715">Int64</text><text x="422" y="238">Float64</text>
+      </g>
+    </g>
+    <text x="270" y="284" fill="#62596f" font-size="18">差と遅れの単位はミリ秒</text>
+  </g>
+</svg>

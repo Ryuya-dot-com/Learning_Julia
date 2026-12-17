@@ -1,103 +1,112 @@
 # はじめてのJulia — 研究室のためのプログラミング入門
 
-プログラミング未経験の学生のための、日本語のJulia自習教材です。
-コードと実行結果を読みながら、クイズで理解をたしかめていきます。インストール不要・スマートフォンでも使えます。
+実験の反応時間を例に、Juliaの書き方とデータの読み方を学ぶ日本語の自習教材です。[教材を開く](https://ryuya-dot-com.github.io/Learning_Julia/)
 
-**教材はこちら → https://ryuya-dot-com.github.io/Learning_Julia/**
+ブラウザでは、コードの結果を予想してから表示例と比べ、練習問題に答えます。各レッスンの修了画面では、短い問いに自分の言葉で答えてから「考え方を見る」で確認できます。読むだけならインストールは不要です。自分でコードを実行するときはPCにJuliaを入れます。進みぐあいは画面の再読み込みでリセットされます。
 
-- 基礎編から測定・混合モデル・研究計画まで、番号付き全37レッスンを公開中
-- エラー診断、文字列処理、分布選択・推定・予測診断、観測境界・依存・混合生成、複数CSV入出力、再現可能な研究、Git、日常開発の実用ツール（Revise・Test・BenchmarkTools・論文表自動出力）、プロットで見るJuliaの強みと適材適所、Juliaらしい設計技法（多重ディスパッチ・isbits構造体・ASTマクロ）など、番号なし補講12本も公開中
-- RCall、JuliaCall、StanSample、PythonCallを扱う番号なしのR・Stan・Python連携トラック5本も公開中
-- 型安定性・メモリ割当、並列モンテカルロ、自作対数尤度・プロファイル尤度、分割読込・省メモリ集計、順序・多項ロジット実装、カイ二乗分析の深化・対数線形モデル、予測機械学習（Lasso・決定木・リーク防止CV）、多次元・反復データの可視化設計（Makie・AlgebraOfGraphics）を扱う番号なしの中級編トラック8本も公開中
-- 微分方程式、確率過程（DDM）、状態空間カルマンフィルタ、MCMC／HMCの原理、階層順序モデル・離散選択、コレスポンデンス分析・多重コレスポンデンス分析（MCA）、潜在クラスタEM・逆伝播・科学機械学習（SciML）、事後予測・較正曲線・位相平面の診断可視化を扱う番号なしの上級編トラック8本も公開中
-- データ操作から高速化・動的モデル・外部エンジン連携まで、実際に手を動かすPluto演習ノートブック8本を収録
-- Juliaのメリットを対話プロットで体感できる「なぜJulia？」シミュレータ、R・Python → Julia 逆引き対訳辞典、目的別スターターレシピ（`.jl` 保存対応）、REPLプロンプト自動除去つき1クリックコピーをアプリ内に搭載
-- ホームとチートシートの両方から、関数名・マクロ・統計用語で全70レッスンと27枚の早見表を横断検索可能
-- 全体像とNow／Next／Later／保留の判断規準は [学習ロードマップ](https://ryuya-dot-com.github.io/Learning_Julia/roadmap.html) を参照
-- 進みぐあいはページを開いているあいだだけ記録されます(サーバには何も送信しません)
+## どこから始める？
 
-## レッスンの追加方法
+- **プログラミングが初めての方**は、[画面に文字を表示する](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/julia-introduction)ところから始めます。配列や関数に慣れたら、5回分の反応時間の平均を求めてみましょう。
+- **Rを使ったことがある方**は、[Rから始めるJulia](https://ryuya-dot-com.github.io/Learning_Julia/#course/r-first)で、代入、ベクトル、欠損値、CSVの読み込み、条件別の集計を学べます。続きの[Rから進むJuliaの統計解析](https://ryuya-dot-com.github.io/Learning_Julia/#course/r-stats)では、表の整形から検定、相関、回帰まで、同じ操作を両言語で見比べます。RとJuliaを接続する準備は不要です。
+- **最初の計算だけ遅く感じた方**は、[初回と2回目の違い](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/jit-first-run)で、Juliaの `@time` とRの `system.time()` の画面を見ながら、平均の値と計算にかかった時間を読み分けられます。
+- **作業用の値を変えたら元の値まで変わった方**は、[配列の共有とコピー](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/array-copy)で、先頭の値を変えたときにどの平均が変わるか、図を操作して確かめられます。
+- **ループとドット記法で迷った方**は、[反応時間の換算と連続回数](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/loops-broadcast)で、試行順が関係する計算を1回ずつ追えます。5万件の換算にかかる時間を測る例もあります。
+- **引数を変えたら `MethodError` が出た方**は、[多重ディスパッチ入門](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/multiple-dispatch)で、数と配列を切り替えて、どの定義が使われるかを確認できます。
+- **Rの関数名から探す方**は、[逆引き対訳](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit)でパッケージ名を選び、`count` や `pivot_wider` などを入力できます。[dplyr・tidyrからJuliaの表操作へ](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/tidyverse-julia)では、同じ12試行をRとJuliaで集計します。
+- **AIが書いたコードを点検したい方**は、[集計コードを読んで直す](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/readable-julia)で、列名や変数名を読み解き、集計の単位と時間の換算を直せます。2つの補講はそれぞれ単独で試せます。
+- **RのsjPlotで予測図を作っていた方**は、[条件の符号化](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/contrast-coding)と[中心化・標準化](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/centering-scaling)を確認してから、[GLMMの予測図](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/glmm-predictions)で参加者と項目を変えて確率差を比べられます。
+- **RとJuliaで `0` の型を比べたい方**は、[型安定性とJIT](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/type-stability)で、遅れがないときに返すゼロの書き方を変え、返り値の型を比べられます。
+- **手元で試す方**は、[Juliaをインストール](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/local-environment)し、[反応時間](public/data/rt_data.csv)と[参加者情報](public/data/participants.csv)の練習用CSVを使ってください。演習ノートはJuliaでPlutoを起動して開きます。
 
-レッスン本文は1本につき1ファイルです。`src/data/lessons/<セクション>/` に本文を追加し、`src/data/lessons/catalog.js` に同じ `path`・`id`・`title`・`tag`・`exCount` と、本文に実在する検索語 `kw`（5語以上）を登録します。本文だけでは一覧に表示されず、同期検査・検索語検査も失敗します。
+## 確率差を解釈して報告する
 
+[交互作用を確率差で読み、結果表にまとめる](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/interaction-report)では、正答のオッズ比が2群とも3なのに、確率差が15ポイントと25ポイントになる例を扱います。JuliaとRの実習ファイルは冒頭で保存できます。各ページの教科書・論文の案内から、同じ考え方を別の例でも確認できます。[統計と視線計測の補講で紹介する文献18件（BibTeX）](public/data/model-reading.bib)も保存できます。
+
+[GAM・GAMMで反応時間の曲線を比べる](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/gamm-curves)では、40人が60回ずつ応答する例で、序盤と後半の条件差を比べます。[観測平均と予測の表](public/data/gamm-grid.csv)を使えばJuliaだけで平滑化と区間の計算を試せます。元の試行を生成してモデルを推定するRの実習には `mgcv` を使います。
+
+[結果表と報告文](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/interaction-report/10)では、条件を引く向きと対象集団の構成比を変え、どの推定値と区間が動くかを試せます。1人が何度も答える例は[GLMMの予測](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/glmm-predictions)で扱います。
+
+## 視線と瞳孔径を分析する
+
+[視線計測と瞳孔径](https://ryuya-dot-com.github.io/Learning_Julia/#course/eye-tracking)の補講25〜29は、関心のある章から試せます。[架空の2試行](public/data/gaze-pupil.csv)で、瞬きや瞳孔径の欠測が視線の集計にどう影響するかを確かめます。英文読解の例では、最初に飛ばして後から戻った語をどう数えるかを考えます。
+
+発展例では[視線の予測表](public/data/visual-world.csv)と[瞳孔径の予測表](public/data/pupil-gamm.csv)をJuliaで読み、指定した時刻の差を確率とミリメートルでそれぞれ求めます。図の下のつまみで時刻を動かすと、2条件の差を読み取れます。各章の冒頭からJuliaとRの実習ファイルを保存できます。Rの `mgcv` を使えば模擬データの生成からGAMMの推定まで試せます。
+
+## 論文用の図を作る
+
+[完成図からレシピを選ぶ](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit/recipes)と、図の読み方と変更できる箇所、Juliaの実行手順が表示されます。[日本語フォントで複合図を組む例](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit/recipes/makie-multipanel-pub)もあります。
+
+| やりたいこと | 例で確かめられること |
+|---|---|
+| [同じ人の点を結ぶ](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit/recipes/paired-lines) | 試行を参加者と条件の組で平均し、3人の変化を見比べる |
+| [平均差の95%信頼区間を描く](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit/recipes/difference-ci) | 個人ごとの差と、平均の推定に伴う不確かさを区別する |
+| [2枚の図の軸をそろえる](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit/recipes/shared-panels) | 正解のみに絞ったときに誰の値が変わるかを確かめる |
+| [二項回帰の曲線と帯を描く](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit/recipes/probability-band) | 観測割合、予測確率、各点の95%信頼区間を重ねる |
+
+最初の3例では[練習用CSV](public/data/rt_data.csv)を使い、最後の例ではコード内でデータを作ります。各例でPDF、PNG、図に使った値のCSVを保存します。`ggplot2` の関数名が分かる方は[逆引き](https://ryuya-dot-com.github.io/Learning_Julia/#toolkit)で `geom_line` や `geom_errorbar` を検索しても作図例に移れます。
+
+## 動くコードの誤りを見つける
+
+[配列の修正問題](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/arrays/8)では、試行を追加しても最後の値が表示されない理由を考えます。出力を予想してから入力欄の式を直すと、答え合わせの後に修正前後の出力例を比べられます。
+
+ホームの「コード修正の問題を探す」から、18レッスンの19問を直接開けます。検索欄に「コード修正 欠損値」のように入力しても探せます。各問題の「手元のJuliaで直す（.jl）」を開くと、元のコードと必要なCSVを保存できます。ブラウザでは登録した答えと照合します。別の書き方を試すときは、手元でファイルを編集し、入力の値を変えて再実行してみましょう。
+
+## JuliaとRの実行画面を見比べる
+
+[最初の計算](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/julia-introduction/3)では、入力を待つ印の右に `1 + 1` と打ち、Enterを押します。下の画像はJupyterLabのターミナルでJuliaとRを起動し、それぞれ実行した画面です。Juliaは普段のターミナルで、RはRStudioのコンソールでも試せます。
+
+| Juliaの対話画面 | Rのコンソール |
+|---|---|
+| [![Juliaで1 + 1を計算し、次の行に2が表示された画面](public/screens/julia-calc.png)](public/screens/julia-calc.png) | [![Rで1 + 1を計算し、次の行に［1］2が表示された画面](public/screens/r-calc.png)](public/screens/r-calc.png) |
+| `julia>` の後に入力します。 | `>` の後に入力します。`[1]` は結果の先頭の位置です。 |
+
+[Juliaの起動とパッケージの追加](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/local-environment/4)、[CSVの読み込み](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/dataframes-introduction/2)、[条件別の集計](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/groupby-join/2)でも、実行画面と自分の結果を比べられます。「画像を拡大」で文字を大きくできます。Rの例は「Rの書き方と比べる」を開いてください。
+
+## 心理学の実験を体験する
+
+[反応時間の研究実習](https://ryuya-dot-com.github.io/Learning_Julia/#study/rt)では、文字とインクの色が食い違うと反応時間が変わるかを調べます。予想を立て、正解試行だけを使うか全試行を使うかを選びます。練習用の12試行から参加者ごとの条件差を求め、別の集計方法とも比較して、最後に結果を一文でまとめます。
+
+ブラウザだけで5段階を進められます。通常の練習問題とは別の実習です。再読み込みで入力が消えるので、報告は最後の画面で保存してください。手元でも試せるように、同じCSVを使うJuliaとRのコードも用意しています。[Juliaの実行結果](public/screens/julia-report.png)と[Rの実行結果](public/screens/r-report.png)で、参加者ごとの条件差の平均を表す `paired` の値を確かめられます。
+
+報告画面の「発展実習」では、自分が選んだ試行を使って標準偏差、効果量、対応のあるt検定、95%信頼区間の読み方を学びます。3人分の練習例から一般化できる範囲を考えたら、[混合効果モデル](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/mixed-models)で60人分の模擬データを扱います。
+
+## RからJuliaの関数を呼ぶ
+
+[RからJuliaを呼んで結果を受け取る](https://ryuya-dot-com.github.io/Learning_Julia/#lesson/r-to-julia)では、Rで反応時間を集計し、Juliaで参加者ごとの差を計算します。Rのコンソールに戻ってくるのは、`mean()` や `round()` が使える数値ベクトルです。
+
+[実習ファイル一式（ZIP）](public/templates/r-to-julia.zip)を展開し、[準備と実行の手順](examples/r-to-julia/README.md)に沿ってRで `source("run.R")` を実行します。[接続の確認](public/screens/r-connect.png)、[関数の呼び出し](public/screens/r-gaps.png)、[2通りの集計結果](public/screens/r-run.png)は、実際のRコンソールで確認できます。使っているRパッケージは[JuliaConnectoR](https://cran.r-project.org/package=JuliaConnectoR)です。
+
+## JuliaとQuartoでHTMLレポートを作る
+
+[HTMLレポートの実習](https://ryuya-dot-com.github.io/Learning_Julia/#study/report)では、研究ごとにパッケージをそろえ、CSVから本文・表・図を作ります。ブラウザで[完成例](https://ryuya-dot-com.github.io/Learning_Julia/templates/rt-report.html)を開くと、表と図に使ったJuliaのコードも読めます。
+
+手元で作り直すには[実習ファイル一式（ZIP）](public/templates/rt-report.zip)を展開し、[実行手順](examples/rt-report/README.md)に沿って進めます。原稿の `correct_only = true` を `false` に変えて、3人のうち誰の点が動くか予想してから、もう一度レンダリングしてみましょう。Rから始める方は、手順4の「Rのコンソールからレンダリングするには？」で `quarto::quarto_render()` を使えます。
+
+## Rの書き方と比べる
+
+例えば、Rで `mean(x, na.rm = TRUE)` と書いていた計算をJuliaで試してみましょう。
+
+```julia
+using Statistics
+x = [500.0, missing, 540.0]
+println(mean(skipmissing(x)))
 ```
-src/data/
-├── sections.js          ← セクション定義(順序・配色)。新セクション時のみ編集
-└── lessons/
-    ├── catalog.js       ← 一覧用の登録情報。教材の追加・変更時に同期
-    ├── index.js         ← カタログから本文を遅延読込。通常は編集不要
-    └── 0-basics/
-        ├── l01-intro.js ← 1レッスン = 1ファイル
-        └── ...
-```
 
-- ファイル名は `l01-`, `l02-` とゼロ埋め(名前順がレッスン順になります)
-- レッスン番号は自動採番のため、ファイルには書きません
-- 公開範囲が変わる場合は `public/roadmap.html`、関連Notebook・検査も同じ変更で更新します
-- データの形式を間違えると `npm test` が失敗し、デプロイされません
+記録のある2件の平均は `520.0` ミリ秒です。`missing` を0に置き換えると、3件の平均になり、答えが変わります。
 
-通常は説明の後に全問題を並べます。問題を途中に置く場合は、各問題に `afterPage: "説明ページのtと同じ文字列"` を指定します。その説明の直後に問題を表示し、問題の下から同じ説明を開けます。参照先は章内で一意である必要があり、見出しを変更するときは `afterPage` も更新してください。問題番号と進捗は引き続き `ex` の配列順なので、読順に合わせて並べます。回帰診断とVIFの章で使用しています。
+## このリポジトリの収録内容
 
-## 開発
+全87レッスン・360問・演習ノート8本を収録しています。公開サイトで利用できる範囲は[学習ロードマップ](https://ryuya-dot-com.github.io/Learning_Julia/roadmap.html)で確認できます。
 
-```bash
-npm install
-npm run dev      # 開発サーバ
-npm test         # レッスンデータの検証
-npm run build && npm run preview  # 公開と同条件での確認(base パスが効くのは preview のみ)
-```
+| 学ぶ範囲 | 内容 |
+|---|---|
+| 番号付き全37レッスン | 文法、データ操作、可視化、統計的推論、回帰、測定、研究計画 |
+| 中級編8本 | 高速化、並列計算、自作の尤度関数、機械学習 |
+| 上級編8本 | 動的モデル、シミュレーション、階層モデル、計算結果の診断 |
+| 連携5本 | R・Stan・Pythonとのデータの受け渡し |
+| 補講29本 | 視線計測・英文読解・瞳孔径、GAM・GAMMと試行ごとの条件差、交互作用と結果表、dplyr・tidyrとJuliaの表操作、AIが書いた集計コードの修正、条件の符号化と計画比較、中心化と標準化、GLMMの予測プロット、型安定性とJIT、多重ディスパッチ入門、ループとドット記法の使い分け、配列の共有とコピー、JITコンパイルと実行時間、エラーの読み方、複数CSV入出力、分布選択・推定・予測診断、観測境界・依存・混合生成、再現可能な研究など |
 
-`main` に push すると GitHub Actions がテスト → ビルド → GitHub Pages への公開を自動で行います。
-
-公開条件はWeb検査、本編の数値検証22本、本編と静的P2プレビューのブラウザ検査です。P2研究の数値検証12本とローカルAPIの実行検査は、別の `.github/workflows/p2-research.yml` で変更時・毎週実行し、Pages公開の依存先にはしません。数値検証の対象・準備手順は [validation/README.md](validation/README.md) を参照してください。
-
-### キーボード操作・拡大表示の確認
-
-`npm run test:e2e`には、本文へ移動するリンク、画面切替後の見出しへのフォーカス、3形式の解答と正解・ヒント後の操作、クリア済み問題への再訪を含みます。コードと実行結果の欄はTabで選択でき、横に長いコードは左右キーでスクロールできます。読み上げ用の本文領域・見出し・問題文との関連付け・通知欄も確認します。
-
-代表画面について幅320 CSS px、幅640／320 CSS pxでルート文字サイズ200%の表示を検査します。320 CSS pxは[W3Cのリフローの説明](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html)を参考にしていますが、文字サイズ変更はブラウザーのズーム操作そのものではありません。全教材・全達成基準の検査やWCAG適合認定を意味しません。Safari・実機、実際の200%／400%ズーム、VoiceOver／NVDAによる読み上げ順序・通知の重複・コードの読みやすさは別途確認が必要です。
-
-## R・Stan配布templateの検査
-
-通常分析と、利用できる場合のR連携は次で確認します。
-
-```bash
-julia --project=examples/reproducible-study -e 'using Pkg; Pkg.instantiate()'
-julia --project=examples/reproducible-study scripts/reproducible-template-check.jl
-```
-
-CmdStanを含む完全検査はC++ toolchainと約51 MBのdownloadを要します。macOS／Linuxでは次を実行します。
-
-```bash
-julia --project=examples/reproducible-study examples/reproducible-study/code/setup_cmdstan.jl
-RUN_STAN_TEMPLATE_CHECK=1 julia --project=examples/reproducible-study scripts/reproducible-template-check.jl
-```
-
-同じ完全検査を`.github/workflows/bridge-smoke.yml`がLinux／Windowsで変更時・毎週実行します。2026-09-05に両環境でCmdStanの新規buildからR／Stan成果物の生成・再利用まで確認済みです。第三者による引き継ぎ確認は未実施です。
-
-ここで検査しているR連携は `Rscript --vanilla` によるファイル受け渡しです。RCall・JuliaCallの埋め込み実行は定期CIの対象ではなく、これらの教材例の動作を代わりに保証するものではありません。利用する場合は、対象環境で版と型変換を別に確認してください。
-
-## P2研究の検査
-
-P2の打切り・切断尤度は、公開教材へ入れる前のresearch検証です。既存環境へ依存を増やさず、`validation/p2-likelihood/`の隔離環境でだけ実行します。実参加者へ共有する静的な[研究UI preview](https://ryuya-dot-com.github.io/Learning_Julia/validation/p2-likelihood/ui-preview.html)だけは、検索非掲載・教材catalog非掲載で公開します。固定合成fixtureだけを使い、入力の送信・保存、telemetry、公開計算APIはありません。
-
-selection-count likelihoodは、[研究用教材ドラフト](validation/p2-likelihood/SELECTION_COUNT_TEACHING_DRAFT.md)で直感、手計算、Julia例、反例、理解確認まで読めます。[実行可能な研究用Pluto Notebook](validation/p2-likelihood/selection-count-teaching-notebook.jl)では、観測契約、人数なし／ありfit、区間status、family誤指定を同じ固定seed例で確認できます。[研究用Web UI設計](validation/p2-likelihood/WEB_UI_PREVIEW_DESIGN.md)と参加者向けpreviewでは、その内容を入力表・結果表・誤答別feedbackへ移しています。[versioned結果I/O契約](validation/p2-likelihood/RESULT_IO_SCHEMA.md)は、Julia生成reportを未解決行つきJSON／CSVへ書き、Web側でschema v1を検査します。[研究用API境界](validation/p2-likelihood/API_BOUNDARY_DESIGN.md)は、loopback限定のsession／CSRF・rate limit・bounded body・killable Julia workerを固定しています。[初学者利用者テストprotocol](validation/p2-likelihood/LEARNER_USABILITY_PROTOCOL.md)は、非誘導task、teach-back rubric、2 round、privacy境界を事前固定しましたが、実参加者記録はまだ0件です。静的previewの公開は、公開レッスンcatalogへの昇格、公開Notebook化、推定serviceの公開を意味しません。
-
-```bash
-julia --startup-file=no --project=validation/p2-likelihood scripts/setup-validation-env.jl
-python -m pip install -r validation/p2-scipy/requirements.txt
-julia --startup-file=no --project=validation/p2-likelihood scripts/run-numeric-checks.jl --p2
-julia --startup-file=no --project=validation/p2-likelihood validation/p2-likelihood/selection-count-teaching-notebook.jl
-julia --startup-file=no --project=validation scripts/p2-selection-count-notebook-exec.jl
-npm run test:p2-ui
-npm run test:p2-api
-```
-
-## コード例の方針
-
-教材の数値例は `scripts/` の独立した検証コードで再実行します。ただし、CIは教材中のすべてのコード断片を抽出して実行する仕組みではありません。環境設定例や外部連携例を含め、掲載されていることと継続検証の対象であることを区別します。
-公開Notebookの定期検査は未回答状態での実行です。解答後の正解判定までの完全検証は別手順であり、定期実行は未整備です。ブラウザ自動検査はChromiumが対象で、Safari・実機・読み上げでの利用を保証するものではありません。
-乱数を使う例は、同じシードでもJuliaのバージョンによって結果がわずかに変わることがあります。
+教材を編集する方は[レッスンの追加と検証の手順](CONTRIBUTING.md)をご覧ください。
 
 ## ライセンス
 

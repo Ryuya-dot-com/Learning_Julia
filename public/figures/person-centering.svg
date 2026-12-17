@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 278" role="img" aria-labelledby="title desc">
+  <title id="title">自分の平均を0に置き直す</title>
+  <desc id="desc">S1では2と4から平均3を引く。S2では6と8と10から平均8を引く。</desc>
+  <rect width="460" height="278" rx="14" fill="#fbfaf7"/>
+  <g font-family="system-ui,sans-serif" font-size="17" fill="#2a2733">
+    <rect x="12" y="12" width="436" height="121" rx="11" fill="#f3ecf7"/>
+    <rect x="12" y="145" width="436" height="121" rx="11" fill="#eaf6e6"/>
+    <g font-weight="bold">
+      <text x="27" y="44" fill="#6d3e86">S1</text><text x="27" y="75">平均 3</text>
+      <text x="27" y="177" fill="#25621d">S2</text><text x="27" y="208">平均 8</text>
+    </g>
+    <text x="27" y="111">偏差</text><text x="27" y="244">偏差</text>
+    <path d="M122 67H420M122 200H420" stroke="#8a8296" stroke-width="2"/>
+    <path d="M271 24V119M271 157V252" stroke="#8a8296" stroke-dasharray="4 4"/>
+    <g fill="#6d3e86"><circle cx="201" cy="67" r="7"/><circle cx="341" cy="67" r="7"/></g>
+    <path d="M271 59L279 67L271 75L263 67Z" stroke="#6d3e86" stroke-width="2" fill="#fff"/>
+    <g fill="#25621d"><circle cx="131" cy="200" r="7"/><circle cx="271" cy="200" r="7"/><circle cx="411" cy="200" r="7"/></g>
+    <g text-anchor="middle" font-size="20" font-weight="bold">
+      <text x="201" y="44">2</text><text x="341" y="44">4</text>
+      <text x="131" y="177">6</text><text x="271" y="177" stroke="#eaf6e6" stroke-width="6" paint-order="stroke">8</text><text x="411" y="177">10</text>
+      <g fill="#6d3e86"><text x="201" y="111">−1</text><text x="341" y="111">+1</text></g>
+      <g fill="#25621d"><text x="131" y="244">−2</text><text x="271" y="244" stroke="#eaf6e6" stroke-width="6" paint-order="stroke">0</text><text x="411" y="244">+2</text></g>
+    </g>
+  </g>
+</svg>

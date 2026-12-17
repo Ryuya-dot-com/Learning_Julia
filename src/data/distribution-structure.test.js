@@ -113,8 +113,8 @@ describe("観測境界・依存・混合分布の学習契約", () => {
     expect(notebook).toContain("課題12: 既知componentの混合分布から生成する");
     expect(notebookChecker).toContain('"nb2-stats.jl" => 12');
     expect(roadmap).toContain("観測境界・依存・混合分布(公開中)");
-    expect(roadmap).toContain("観測境界と依存を分布へ戻す(公開中)");
-    expect(roadmap).toContain("拡充スプリント・P0〜P1完了");
+    expect(read("validation/maintenance-roadmap.html")).toContain("観測境界と依存を分布へ戻す(公開中)");
+    expect(read("validation/maintenance-roadmap.html")).toContain("拡充スプリント・P0〜P1完了");
     expect(readme).toContain("観測境界・依存・混合生成");
   });
 });

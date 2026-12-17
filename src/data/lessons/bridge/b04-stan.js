@@ -4,6 +4,10 @@ export default {
   id: "julia-to-stan",
   title: "StanSampleでStanを呼ぶ",
   tag: "model・data・draws・診断を一組で残す",
+  reflection: {
+    question: "Stanで同じモデルを再実行できるように、推定結果と一緒に何を残しますか？",
+    answer: "モデルのコード、入力データの識別情報、乱数の種、チェーン数、ソフトウェアの版と実行設定を残します。再実行後には推定の診断結果も確認します。",
+  },
   pages: [
     {
       t: "Stanは別の推定engineである",
@@ -138,7 +142,7 @@ analytic_rep_mean = N * analytic_theta_mean       # 4.5`,
       afterPage: "成功終了と収束診断を分ける",
       q: "samplingの終了状態を確認する関数を答えましょう。",
       code: "〔?〕(rc) || error(\"Stan sampling failed\")",
-      accept: ["success", "stansample.success"],
+      accept: ["success", "StanSample.success"],
       show: "success",
       why: "`success(rc)`を確認してからdrawsを読みます。process失敗と収束診断は別に扱います。",
       hint: "成功したかを英語で表す関数です。",

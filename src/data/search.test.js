@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
 import { LESSONS as FULL_LESSONS } from "./lessons/eager.js";
 import { LESSONS as CATALOG_LESSONS } from "./lessons/index.js";
+import { buildLessonItems } from "./lessons/registry.js";
+import { repairCode, repairScript } from "../repairs.js";
 import { SECTIONS } from "./sections.js";
 import { CHEATS } from "./cheats.js";
 import {
@@ -35,9 +37,42 @@ function extractLessonCorpus(lesson) {
 }
 
 describe("横断検索メタデータとフィルタ関数", () => {
-  it("全70レッスンのカタログに5語以上の検索語(kw)があり、すべて教材本文に実在する", () => {
+  it("JITとコンパイルのどちらからも実行時間の入門と詳しい解説を探せる", () => {
+    for (const query of ["jit", "コンパイル"]) {
+      const ids = filterLessons(CATALOG_LESSONS, SECTIONS, query).map((l) => l.id);
+      expect(ids).toEqual(expect.arrayContaining([
+        "jit-first-run", "type-stability-allocation", "daily-workflow-tools", "why-julia-visualized",
+      ]));
+    }
+  });
+
+  it("配列のコピーを関数名や元データに関する用語から探せる", () => {
+    for (const query of ["copy", "配列 共有", "参照", "元データ", "コピー", ".="]) {
+      expect(filterLessons(CATALOG_LESSONS, SECTIONS, query).map((l) => l.id)).toContain("array-copy");
+    }
+  });
+
+  it("ループとドット記法の比較をR経験者の検索語からも探せる", () => {
+    for (const query of ["forループ", "ベクトル化", "eachindex", "連続回数", "事前確保"]) {
+      expect(filterLessons(CATALOG_LESSONS, SECTIONS, query).map((l) => l.id)).toContain("loops-broadcast");
+    }
+  });
+
+  it("引数の型やエラーから多重ディスパッチの入門を探せる", () => {
+    for (const query of ["多重ディスパッチ", "型 メソッド", "MethodError", "@which", "applicable"]) {
+      expect(filterLessons(CATALOG_LESSONS, SECTIONS, query).map((l) => l.id)).toContain("multiple-dispatch");
+    }
+  });
+
+  it("型推論の意味や診断に使う関数名から型安定性の入門を探せる", () => {
+    for (const query of ["型安定性 JIT", "型推論", "型不安定", "typeof", "zero", "@code_warntype"]) {
+      expect(filterLessons(CATALOG_LESSONS, SECTIONS, query).map((l) => l.id)).toContain("type-stability");
+    }
+  });
+
+  it("全レッスンのカタログに5語以上の検索語(kw)があり、すべて教材本文に実在する", () => {
     const fullById = new Map(FULL_LESSONS.map((l) => [l.id, l]));
-    expect(CATALOG_LESSONS).toHaveLength(70);
+    expect(CATALOG_LESSONS).toHaveLength(87);
 
     for (const meta of CATALOG_LESSONS) {
       expect(typeof meta.kw, `${meta.id} に kw がない`).toBe("string");
@@ -54,6 +89,39 @@ describe("横断検索メタデータとフィルタ関数", () => {
         ).toBe(true);
       }
     }
+  });
+
+  it("コード修正の検索先・配布ファイル・出力例が問題文に対応している", () => {
+    const found = filterLessons(CATALOG_LESSONS, SECTIONS, "コード修正");
+    for (const lesson of FULL_LESSONS) {
+      const steps = [];
+      for (const [i, item] of buildLessonItems(lesson).entries()) {
+        const ex = item.e;
+        if (ex?.initial === undefined) continue;
+        steps.push(i + 1);
+        expect(ex.k).toBe("fill");
+        expect(ex.initial.trim()).not.toBe("");
+        expect(ex.accept).not.toContain(ex.initial);
+        expect(ex.code.split("〔?〕")).toHaveLength(2);
+        expect(ex.before).toBeTruthy();
+        expect(ex.after).toBeTruthy();
+        expect(ex.before).not.toBe(ex.after);
+        expect(Boolean(ex.trials)).toBe(ex.code.includes("rt_data.csv"));
+        expect(repairScript(ex)).toContain(repairCode(ex, ex.initial));
+        expect(repairScript(ex, ex.show)).toContain(repairCode(ex, ex.show));
+        expect(repairCode(ex, "$&")).toContain("$&");
+        expect(() => repairScript(ex, "unknown()")).toThrow();
+      }
+      expect(found.find((l) => l.id === lesson.id)?.repairSteps ?? [], lesson.id).toEqual(steps);
+    }
+  });
+
+  it("Rの作図関数やJuliaのコントラスト名から補講へ進める", () => {
+    const hits = (q) => filterLessons(CATALOG_LESSONS, SECTIONS, q).map((lesson) => lesson.id);
+    expect(hits("sjPlot")).toEqual(["mixed-models", "glmm-predictions"]);
+    expect(hits("conditional effect")).toContain("glmm-predictions");
+    expect(hits("HypothesisCoding")).toContain("contrast-coding");
+    expect(hits("個人平均中心化")).toContain("centering-scaling");
   });
 
   it("空クエリでは全レッスンをそのまま返し、関数名・マクロ・概念語で正確に絞り込む", () => {

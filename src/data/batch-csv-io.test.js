@@ -98,7 +98,7 @@ describe("複数CSVと分析成果物の入出力の学習契約", () => {
     expect(notebook).toContain("batch_output = missing");
     expect(notebookChecker).toContain('"nb1-data.jl" => 7');
     expect(roadmap).toContain("複数CSVと分析成果物の入出力(公開中)");
-    expect(roadmap).toContain("拡充スプリント・P0〜P1完了");
+    expect(read("validation/maintenance-roadmap.html")).toContain("拡充スプリント・P0〜P1完了");
     expect(readme).toContain("複数CSV入出力");
   });
 });

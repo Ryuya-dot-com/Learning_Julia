@@ -972,7 +972,10 @@ end
             )
         end
     end)
-    @test occursin("✅", judge(NB8, :clmm_choice_summary, valid_clmm))
+    clmm_feedback = judge(NB8, :clmm_choice_summary, valid_clmm)
+    @test occursin("✅", clmm_feedback)
+    @test occursin("近似値", clmm_feedback)
+    @test occursin(string(round(valid_clmm.clmm_ll; digits = 2)), clmm_feedback)
     # プール順序ロジット尤度 (-601.29) や IIA のままの混合ロジットシェア (1/3) は不合格にする
     @test occursin("🤔", judge(NB8, :clmm_choice_summary, merge(valid_clmm, (clmm_ll = -601.29,))))
     @test occursin("🤔", judge(NB8, :clmm_choice_summary, merge(valid_clmm, (mixed_train = 1.0 / 3.0,))))
@@ -997,9 +1000,14 @@ end
             )
         end
     end)
-    @test occursin("✅", judge(NB8, :ca_mca_summary, valid_mca))
+    feedback = judge(NB8, :ca_mca_summary, valid_mca)
+    @test sum(NB8.scope.ca_tab_nb8) == 320
+    @test round(valid_mca.ca_chi2; digits = 2) == 184.37
+    @test occursin("✅", feedback)
+    @test occursin("184.37", feedback)
+    @test occursin("🤔", judge(NB8, :ca_mca_summary, merge(valid_mca, (ca_chi2 = 230.48,))))
     # 総度数 n を掛け忘れた慣性そのままや、Benzécri補正なし、Bool は不合格にする
-    @test occursin("🤔", judge(NB8, :ca_mca_summary, merge(valid_mca, (ca_chi2 = valid_mca.ca_chi2 / 400.0,))))
+    @test occursin("🤔", judge(NB8, :ca_mca_summary, merge(valid_mca, (ca_chi2 = valid_mca.ca_chi2 / sum(NB8.scope.ca_tab_nb8),))))
     @test occursin("🤔", judge(NB8, :ca_mca_summary, merge(valid_mca, (benz_2d = valid_mca.raw_2d,))))
     @test occursin("🤔", judge(NB8, :ca_mca_summary, merge(valid_mca, (burt_eig_gap = true,))))
 

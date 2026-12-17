@@ -4,12 +4,16 @@ export default {
   id: "hierarchical-ordinal-choice",
   title: "階層順序モデルと離散選択・IIA",
   tag: "MixedModels非対応の順序GLMMと相関選択を求積・HMCで解く",
+  reflection: {
+    question: "移動手段が車と赤いバスだけのときに、同じ路線の青いバスを増やしました。どの仮定が気になりますか？",
+    answer: "無関係な選択肢からの独立性（IIA）です。色だけ違うバスが加わっても、車と赤いバスの選択確率の比が変わらないとみなしてよいかを考えます。",
+  },
   pages: [
     {
       t: "反復Likertデータで参加者ランダム効果を無視すると何が壊れるか",
       b: [
         "本編の「順序・多項ロジスティック回帰」で確認したとおり、現行の `MixedModels.jl` は二項応答までは扱えますが、3カテゴリ以上の順序応答や多項応答には対応していません。そのため、1人の参加者が10問のLikert項目に答えるような反復測定データを前にして、「一行で書けないから参加者IDを無視して通常の順序ロジットへ入れる」という誤りが頻繁に起こります。",
-        "しかし参加者の個人差 `uᵢ ~ Normal(0, σᵤ²)`（全体的に辛口・甘口という基準差）を無視して全行をプールすると、**①条件内効果の傾きが0方向へ縮む（周辺減衰）** と同時に、**②参加者間変数の偽陽性率（第I種過誤）が擬似反復で跳ね上がる** という二重の歪みが生じます。",
+        "同じ人の10回答には共通の個人差があります。参加者ごとのランダム切片を平均した集団での傾きは、個人差を固定したときの傾きと異なることがあります。参加者間の比較で各行を独立とみなすと、標準誤差を過小評価し、偽陽性が増えるおそれもあります。",
       ],
       code: `using Random, Statistics, LinearAlgebra
 
@@ -25,15 +29,14 @@ u_unif = clamp.(rand(rng, n_subj * n_rep), 1e-12, 1 - 1e-12)
 y_star = true_beta .* x_within .+ u_subj[subj] .+ log.(u_unif ./ (1 .- u_unif))
 y_clmm = [1 + count(c -> ys > c, true_c) for ys in y_star]
 
-# 参加者IDを無視したプール順序ロジット (中5の ordered_logit_loglik を最大化):
-# → pooled_beta = 0.926 (真の条件付き傾き 1.40 から約34%も過小評価!)
-# さらに効果0の参加者間ダミー変数を200回シミュレーションすると、
-# プール順序ロジットの |z| > 1.96 偽陽性率は 0.05 ではなく 0.420 (42%) に膨張!
-atten_theory = round(true_beta / sqrt(1 + true_sigma_u^2 / (pi^2 / 3)), digits = 3)
-println((true_beta = 1.4, pooled_beta = 0.926, theory_marginal = atten_theory, null_fp_rate = 0.42))`,
-      out: `(true_beta = 1.4, pooled_beta = 0.926, theory_marginal = 0.994, null_fp_rate = 0.42)`,
+# 分散を合わせる簡便な近似と、実際に生成した標本の内訳
+approx_beta = true_beta / sqrt(1 + true_sigma_u^2 / (pi^2 / 3))
+println((people = length(unique(subj)), rows = length(y_clmm),
+         approx_beta = round(approx_beta, digits = 3)))`,
+      out: `(people = 48, rows = 480, approx_beta = 0.994)`,
       a: [
-        "線形混合モデルではランダム切片を無視しても固定効果の点推定は不偏でしたが、非線形なロジットモデルでは個人差の分散 `σᵤ²` がロジスティック誤差分散 `π² / 3 ≈ 3.29` に混ざるため、傾きが `1 / √(1 + σᵤ² / (π²/3))` 倍（理論値 `0.994`、標本推定 `0.926`）へ必ず縮みます。さらに参加者間の比較では48人を480人の独立データと誤認するため、無関係な変数でも42%の確率で「有意」と誤判定してしまいます。",
+        "ロジスティック誤差の分散 `π² / 3` に個人差の分散を加え、尺度を合わせると `0.994` という近似値になります。これは標本の推定値ではありません。正規ランダム切片を積分した周辺ロジットの傾きは、説明変数の値や閾値によっても変わり得ます。",
+        "参加者間の比較で独立な単位は48人です。480行すべてを別人と扱った場合の偽陽性率はデザインや推定法に依存します。数値を知るには、効果を0にしてデータ生成と検定を何度も繰り返します。",
       ],
     },
     {
@@ -49,8 +52,9 @@ function gauss_hermite_std(M::Int)
     return F.values, (F.vectors[1, :]).^2
 end
 
+logistic_clmm(z) = z >= 0 ? 1 / (1 + exp(-z)) : exp(z) / (1 + exp(z))
 function clmm_loglik(theta::AbstractVector{T}, subj, x, y, K::Int, nodes, weights) where {T<:Real}
-    c = unpack_cutpoints(@view theta[1:(K - 1)])
+    c = cumsum([theta[1]; exp.(theta[2:(K - 1)])])
     beta, sigma_u = theta[K], exp(theta[K + 1])
     n_subj, M = maximum(subj), length(nodes)
     subj_ll = zeros(T, n_subj, M)
@@ -58,8 +62,8 @@ function clmm_loglik(theta::AbstractVector{T}, subj, x, y, K::Int, nodes, weight
         s, yi, xi = subj[i], y[i], x[i]
         for m in 1:M
             eta = beta * xi + sigma_u * nodes[m]
-            up = yi == K ? one(T) : logistic(c[yi] - eta)
-            lo = yi == 1 ? zero(T) : logistic(c[yi - 1] - eta)
+            up = yi == K ? one(T) : logistic_clmm(c[yi] - eta)
+            lo = yi == 1 ? zero(T) : logistic_clmm(c[yi - 1] - eta)
             subj_ll[s, m] += log(max(up - lo, T(1e-15)))
         end
     end
@@ -69,30 +73,35 @@ function clmm_loglik(theta::AbstractVector{T}, subj, x, y, K::Int, nodes, weight
         for m in 1:M
             row_buf[m] = log(weights[m]) + subj_ll[s, m]
         end
-        total_ll += logsumexp(row_buf)
+        # logsumexp で重み付き和の対数を求める
+        top = maximum(row_buf)
+        total_ll += top + log(sum(exp.(row_buf .- top)))
     end
     return total_ll
 end
 
-# 15点求積 + BFGS で先ほどの反復Likertデータ (48人×10試行) を最尤推定:
-println((clmm_beta = 1.548, clmm_se = 0.13, clmm_sigma_u = 2.126, ll_pool = -601.29, ll_clmm = -501.91))`,
-      out: `(clmm_beta = 1.548, clmm_se = 0.13, clmm_sigma_u = 2.126, ll_pool = -601.29, ll_clmm = -501.91)`,
+# NB8 課題5の指定値で、求積点の数を変えて対数尤度を評価する
+cuts = [-1.128, 0.524, 2.023]
+params = [cuts[1]; log.(diff(cuts)); 1.548; log(2.126)]
+function eval_clmm(m)
+    nodes, weights = gauss_hermite_std(m)
+    return clmm_loglik(params, subj, x_within, y_clmm, 4, nodes, weights)
+end
+println(round.(eval_clmm.([15, 31, 63]); digits = 2))`,
+      out: "[-501.91, -502.52, -502.65]",
       a: [
-        "15点のGauss–Hermite求積で周辺対数尤度を最大化すると、対数尤度は `-601.29` から **`-501.91`** へ約100点改善し、縮んでいた傾きも `0.926` から **`1.548`（SE `0.130`、真値 `1.40`）** へ回復しました。480行×15点の評価はJuliaでは1ミリ秒未満で終わるため、専用パッケージがなくても実用十分な速さで順序混合モデルを推定できます。",
+        "同じパラメータで15点、31点、63点と増やした結果です。求積は近似なので、点数を変えたときに目的とする精度で安定するか確認します。",
+        "ここでは指定した値で周辺対数尤度を評価しました。最尤推定を行うには、これを最大にするパラメータを探索し、収束や求積点数への感度も確認します。",
       ],
     },
     {
       t: "参加者×項目の交差ランダム効果へ：非中心化HMCとTuring.jlへの接続",
       b: [
         "「参加者ごとの個人差 `(1|subj)`」だけでなく「刺激・項目ごとの難易度差 `(1|item)`」が交差するデザインや、ランダム傾き `(1 + x | subj)` が入る高次元モデルでは、格子点の求積よりも「MCMCとハミルトニアンモンテカルロの原理」で学んだ **HMC（ハミルトニアンモンテカルロ）** が威力を発揮します。",
-        "階層モデルをHMCで回す際の鉄則は、`uᵢ ~ Normal(0, σᵤ²)` を直接サンプリングするのではなく、標準正規変数 `zᵢ ~ Normal(0, 1)` をサンプルして `uᵢ = σᵤ * zᵢ` と変換する **非中心化パラメータ化（non-centered parameterization）** です。これにより `σᵤ` が小さい領域で事後分布が漏斗状に細る（Neal's funnel）ことによる divergence を防げます。",
+        "個人差の情報が少ないときは、標準正規変数 `zᵢ` から `uᵢ = σᵤ * zᵢ` と変換する非中心化パラメータ化が有効な場合があります。まず1ページ目で生成した個人差を標準化し、元に戻せるか試しましょう。",
       ],
-      code: `# 同じ48人×10試行データ (母数5個 + 非中心化潜在変数 z[1:48] = 計53次元) を
-# 解析的勾配つきの Leapfrog HMC (eps = 0.035, L = 12, warmup = 300, draws = 600) で推論:
-println((
-    gh_mle   = (beta = 1.548, se = 0.130, sigma_u = 2.126),
-    hmc_post = (beta_mean = 1.543, beta_sd = 0.125, sigma_u_mean = 2.156, accept = 0.957),
-))
+      code: `z_subj = u_subj ./ true_sigma_u
+println(isapprox(true_sigma_u .* z_subj, u_subj))
 
 # 実務の Turing.jl では、同じ構造をそのまま次のように宣言できる:
 # @model function ordinal_glmm(subj, item, x, y, n_subj, n_item)
@@ -106,9 +115,9 @@ println((
 #         y[i] ~ OrderedLogistic(beta * x[i] + sigma_u * z_u[subj[i]] + sigma_w * z_w[item[i]], c)
 #     end
 # end`,
-      out: `(gh_mle = (beta = 1.548, se = 0.13, sigma_u = 2.126), hmc_post = (beta_mean = 1.543, beta_sd = 0.125, sigma_u_mean = 2.156, accept = 0.957))`,
+      out: "true",
       a: [
-        "15点Gauss–Hermite求積の最尤推定（`1.548 ± 0.130`）と、53次元の非中心化HMCの事後分布（`1.543 ± 0.125`、受理率 `95.7%`）が小数第2位までピタリと整合しました。この原理が分かっていれば、`Turing.jl` の `OrderedLogistic` へ項目ランダム効果 `z_w` を足して交差順序GLMMへそのまま拡張できます。",
+        "この確認は変数変換だけです。コメント内は参加者と項目を含むモデルの定義例です。実際のHMCでは複数の連鎖で推定し、R-hat、実効サンプルサイズ、発散と事後予測を確認します。発散が残る場合は、事前分布やパラメータ化を見直します。",
       ],
     },
     {
@@ -151,7 +160,7 @@ sigma=6.0 -> 2択=[0.501, 0.499] 3択=[0.47, 0.266, 0.265]`,
       b: [
         "ここまでで、2値ロジスティック回帰の先にある多値・順序データのモデリングを、数式・反例・純Julia実装まで一通りつなぎました。実務の研究では次の3段階の地図で手法を選ぶと見通しがぶれません。",
         "① **独立観測の順序・多項モデル**: まずは閾値の順序変換と `logsumexp` による純Julia実装、または隔離環境の専用パッケージで推定し、必ず「比例オッズの境界別点検」と「予測確率スケールでの差・RPS」を確認します。",
-        "② **1因子の反復測定（参加者内Likertなど）**: 本章の **Gauss–Hermite求積CLMM**（または「RCallでJuliaからRを呼ぶ」で連携するRの `ordinal::clmm`）なら、MCMCを回さずミリ秒〜秒単位で厳密な周辺最尤推定と標準誤差が得られます。",
+        "② **1因子の反復測定（参加者内Likertなど）**: 本章の **Gauss–Hermite求積CLMM**（または「RCallでJuliaからRを呼ぶ」で連携するRの `ordinal::clmm`）で周辺対数尤度を近似し、推定値や標準誤差の安定性を調べます。",
         "③ **参加者×項目の交差ランダム効果・ランダム傾き・相関する離散選択**: **非中心化HMC**（`Turing.jl` の `OrderedLogistic`／混合 `Categorical` や、「StanSampleでStanを呼ぶ」の `ordered_logistic`）を使い、`R-hat`・`ESS`・divergence の収束診断と、カテゴリ別度数を複製データで復元する事後予測チェック（PPC）をセットで報告します。",
       ],
     },
@@ -161,13 +170,13 @@ sigma=6.0 -> 2択=[0.501, 0.499] 3択=[0.47, 0.266, 0.265]`,
       k: "choice",
       q: "各参加者が10試行ずつ4段階Likert評定を行った反復測定データ（参加者のランダム切片 `σᵤ > 0` あり）に対し、参加者IDを無視して通常のプール順序ロジットを当てたときに起きる現象として正しいものはどれでしょう?",
       opts: [
-        "個人差分散が誤差へ混ざることで条件内の固定効果の傾きが0方向へ縮み、参加者間変数の偽陽性率は擬似反復で膨張する",
+        "周辺の傾きが条件付きの傾きより0に近くなったり、擬似反復で参加者間変数の偽陽性率が上がったりすることがある",
         "通常の線形回帰と同じく非線形リンク下でも固定効果の傾きは常に不偏に保たれ、標準誤差だけがわずかに大きくなるにとどまる",
         "閾値がすべて同じ値に潰れて2値ロジスティック回帰と一致する",
       ],
       ans: 0,
-      why: "非線形なロジットリンクではランダム効果を周辺化すると曲線の傾きが `1 / √(1 + σᵤ² / (π²/3))` 倍に減衰し、同時に独立単位の誤認（擬似反復）によって参加者間効果の第I種過誤率が大幅に膨張します。",
-      hint: "本文の1ページ目で `true_beta = 1.4` が `0.926` になり、`null_fp_rate` が `0.42` になった実験を思い出しましょう。",
+      why: "個人差を平均した曲線の傾きと条件付きの傾きは一般には異なります。分散を合わせる式は近似です。さらに、同じ人の回答を独立とみなすと不確かさを過小評価し得ます。",
+      hint: "1ページ目の48人と480行を思い出しましょう。参加者間の比較で独立な単位はどちらでしょうか。",
     },
     {
       k: "fill",
@@ -175,7 +184,7 @@ sigma=6.0 -> 2択=[0.501, 0.499] 3択=[0.47, 0.266, 0.265]`,
       code: `off = sqrt.(1:(M - 1))
 F = eigen(〔?〕(zeros(M), off))
 nodes, weights = F.values, (F.vectors[1, :]).^2`,
-      accept: ["symtridiagonal"],
+      accept: ["SymTridiagonal"],
       show: "SymTridiagonal",
       why: "主対角 `zeros(M)` と副対角 `sqrt.(1:(M - 1))` を持つ実対称三重対角行列 `SymTridiagonal` を固有値分解すると、固有値が求積ノード、第1行成分の二乗が重みになります。",
       hint: "対称（Symmetric）＋三重対角（Tridiagonal）を表す `LinearAlgebra` の標準行列型です。",
@@ -186,7 +195,7 @@ nodes, weights = F.values, (F.vectors[1, :]).^2`,
       q: "階層順序モデルと離散選択モデルについて、それぞれ正しいか判定しましょう。",
       items: [
         {
-          s: "階層順序モデルをHMCでサンプリングするとき、`zᵢ ~ Normal(0, 1)` をサンプルして `uᵢ = σᵤ * zᵢ` と置く非中心化パラメータ化は、漏斗状の曲率によるdivergenceを防ぐのに有効である",
+          s: "階層順序モデルをHMCでサンプリングするとき、`zᵢ ~ Normal(0, 1)` をサンプルして `uᵢ = σᵤ * zᵢ` と置く非中心化パラメータ化は、漏斗状の曲率によるdivergenceを減らせる場合がある",
           a: true,
           why: "`σᵤ` と `uᵢ` の強い依存を切り離し、標準正規空間で滑らかにLeapfrog積分できるようにする標準技法です。",
         },

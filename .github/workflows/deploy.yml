@@ -1,10 +1,12 @@
-# main へのpushでWeb契約・Julia数値回帰・Chromium smokeを並列検証し、Pagesへデプロイする。
+# PR でも公開条件を検証する。Pages へのデプロイは main のみ。
 # 公開する教材と静的P2 previewを検査する。P2数値研究・local APIはp2-research.ymlへ分ける。
 # 重いPluto実行も別workflowで扱う。
 # 事前条件(初回のみ手動): リポジトリ Settings → Pages → Source を「GitHub Actions」にする
 name: Deploy to GitHub Pages
 
 on:
+  pull_request:
+    branches: [main]
   push:
     branches: [main]
   workflow_dispatch:
@@ -14,7 +16,7 @@ permissions:
 
 # 進行中のデプロイは中断しない(公式Pagesスターターの推奨)。後続runは待機する
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -30,7 +32,9 @@ jobs:
       - run: npm test
       - run: npm run build
       - uses: actions/configure-pages@v6
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
       - uses: actions/upload-pages-artifact@v5
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         with:
           path: dist
 
@@ -38,11 +42,11 @@ jobs:
     runs-on: ubuntu-latest
     # 本編と多カテゴリモデルの環境だけを準備する。
     timeout-minutes: 45
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
       - uses: julia-actions/setup-julia@v3
         with:
           version: '1.12'
@@ -51,6 +55,7 @@ jobs:
         run: julia --startup-file=no scripts/numeric-selection-test.jl
       - uses: julia-actions/cache@v3
         with:
+          delete-old-caches: false
           cache-name: julia-numeric-${{ hashFiles('validation/Project.toml', 'validation/Manifest.toml', 'validation/categorical/Project.toml', 'validation/categorical/Manifest.toml') }}
       - name: Instantiate validation environment
         run: julia --project=validation scripts/setup-validation-env.jl
@@ -58,6 +63,12 @@ jobs:
         run: julia --project=validation/categorical scripts/setup-categorical-validation-env.jl
       - name: Run public numerical regression checks
         run: julia --project=validation scripts/run-numeric-checks.jl --public
+      - name: Check notebook answers and feedback
+        run: julia --startup-file=no --project=validation scripts/notebook-input-test.jl
+      - name: Install Japanese fonts for the PDF recipe
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends fonts-noto-cjk
+      - name: Execute copied lesson examples and downloaded recipes
+        run: julia --startup-file=no --project=validation --threads=2 scripts/teaching-examples-test.jl
 
   browser-smoke:
     runs-on: ubuntu-latest
@@ -77,6 +88,7 @@ jobs:
         run: npm run test:p2-ui
 
   deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [build, julia-numeric, browser-smoke]
     runs-on: ubuntu-latest
     permissions:

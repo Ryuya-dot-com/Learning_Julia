@@ -5,6 +5,10 @@ export default {
   id: "streaming-chunked-aggregation",
   title: "大規模データの分割読込と省メモリ集計",
   tag: "全件をメモリに載せず、正確な要約と検証を保つ",
+  reflection: {
+    question: "最初の2行の平均は400、次の8行の平均は500でした。全10行の平均はいくつですか？",
+    answer: "`(2 * 400 + 8 * 500) / 10` で480です。分割ごとの件数と合計を残せば、行数が違っても正しくまとめられます。",
+  },
   pages: [
     {
       t: "全件 DataFrame 読込が詰まる場面と、分割処理の原則",
@@ -157,7 +161,7 @@ end`,
       code: `for chunk in 〔?〕("huge_log.csv"; ntasks = 4, types = schema)
     # チャンクごとに集計する
 end`,
-      accept: ["csv.chunks"],
+      accept: ["CSV.Chunks"],
       show: "CSV.Chunks",
       why: "`CSV.Chunks` はCSVを複数の塊に分けて読み出すイテレータを返します。`types` でスキーマを固定すれば、途中のチャンクでの型推論の揺れも防げます。",
       hint: "塊（chunk）の複数形が `CSV.` の後ろに続きます（先頭大文字）。",

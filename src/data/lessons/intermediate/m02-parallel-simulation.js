@@ -5,6 +5,10 @@ export default {
   id: "parallel-monte-carlo",
   title: "並列モンテカルロと乱数設計",
   tag: "再現性を壊さずにシミュレーションを並列化する",
+  reflection: {
+    question: "並列計算で作業の担当が入れ替わっても、第50回の乱数を再現するには？",
+    answer: "基準の種と反復番号から、その回で使う乱数生成器を作ります。何番目のスレッドが担当しても、第50回には同じ種を使えます。",
+  },
   pages: [
     {
       t: "「並列化したら毎回結果が変わる」を防ぐ",
@@ -143,7 +147,7 @@ println(Threads.nthreads() >= 1)`,
       code: `〔?〕 for i in 1:nsim
     out[i] = welch_trial(trial_rng(2026, i), 30, 25.0)
 end`,
-      accept: ["threads.@threads"],
+      accept: ["Threads.@threads"],
       show: "Threads.@threads",
       why: "`Threads.@threads` はループ範囲を複数スレッドへ分配して実行します。各反復が `out[i]` だけに書き込み、独立な `trial_rng(2026, i)` を使うためデータ競合が起きません。",
       hint: "`Threads` モジュールにある `@threads` マクロです。",

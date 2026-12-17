@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 438 288" role="img" aria-labelledby="title desc">
+  <title id="title">条件だけで分けた表と、参加者と条件で分けた表</title>
+  <desc id="desc">正解10試行について、条件別の2行と参加者別・条件別の6行を比較する。時間はミリ秒。</desc>
+  <rect width="438" height="288" rx="12" fill="#fbfaf7"/>
+  <g font-family="system-ui,sans-serif" text-anchor="middle" fill="#2a2733">
+    <rect x="10" y="46" width="161" height="102" rx="9" fill="#f3ecf7"/>
+    <rect x="184" y="46" width="244" height="232" rx="9" fill="#eaf6e6"/>
+    <g font-weight="bold" font-size="18">
+      <text x="90" y="31" fill="#6d3e86">条件（2行）</text>
+      <text x="306" y="31" fill="#25621d">参加者と条件（6行）</text>
+    </g>
+    <g font-family="monospace" font-size="16">
+      <g font-weight="bold">
+        <text x="47" y="70">cond</text><text x="126" y="70">avg_ms</text>
+        <text x="219" y="70">id</text><text x="292" y="70">cond</text><text x="381" y="70">avg_ms</text>
+      </g>
+      <path d="M19 79H161M195 79H417M195 144H417M195 208H417" stroke="#b1b8a6"/>
+      <text x="47" y="102">cong</text><text x="126" y="102">508.46</text>
+      <text x="47" y="134">incong</text><text x="126" y="134">588.44</text>
+      <text x="219" y="102">P01</text><text x="292" y="102">cong</text><text x="381" y="102">505.35</text>
+      <text x="219" y="134">P01</text><text x="292" y="134">incong</text><text x="381" y="134">560.40</text>
+      <text x="219" y="166">P02</text><text x="292" y="166">cong</text><text x="381" y="166">525.90</text>
+      <text x="219" y="198">P02</text><text x="292" y="198">incong</text><text x="381" y="198">606.55</text>
+      <text x="219" y="230">P03</text><text x="292" y="230">cong</text><text x="381" y="230">479.80</text>
+      <text x="219" y="262">P03</text><text x="292" y="262">incong</text><text x="381" y="262">584.35</text>
+    </g>
+    <g font-size="16" fill="#6d3e86">
+      <text x="90" y="197">参加者のIDは</text>
+      <text x="90" y="221">表に残らない</text>
+    </g>
+  </g>
+</svg>

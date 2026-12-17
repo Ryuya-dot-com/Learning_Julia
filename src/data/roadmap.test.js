@@ -65,6 +65,17 @@ describe("roadmap.html とレッスンデータの同期", () => {
     }
   });
 
+  it("入口から教材へ進めて、保守用の記録を含まない", () => {
+    expect(html).toContain('href="./#course/r-first"');
+    expect(html).toContain('href="./#course/r-stats"');
+    expect(html).toContain('href="./#lesson/julia-introduction"');
+    expect(html).not.toMatch(/CHECK_PASS|ACTUAL_HANDOFFS|定期CI|公開ゲート|拡充スプリント|strategic-horizons/);
+  });
+});
+
+describe("保守・研究計画の検証範囲", () => {
+  const html = readFileSync(join(root, "validation", "maintenance-roadmap.html"), "utf8");
+
   it("完了した拡充を順序・完了条件・対象外の境界まで記録する", () => {
     expect(html).toContain("拡充スプリント・P0〜P1完了");
     expect(html).toContain("番号付き37本は維持");

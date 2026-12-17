@@ -3,14 +3,18 @@
 export default {
   id: "mixed-models",
   title: "within／betweenデザインと混合効果モデル",
-  tag: "formula読解必須・fit任意：依存をデザインどおりに表す",
+  tag: "参加者と項目の違いをモデル式で表す（実行は任意）",
+  reflection: {
+    question: "20人が同じ10問に答えた200行の表で、回答が似やすい組み合わせを2つ挙げると？",
+    answer: "同じ参加者の回答どうしと、同じ問題への回答どうしです。参加者ごとの違いと問題ごとの違いをモデルで扱う理由になります。",
+  },
   pages: [
     {
-      t: "formulaを読めたら初回は止めてよい",
+      t: "1人が何度も答えたデータをどう読む？",
       b: [
-        "`必須理解` は、独立な単位、within／between、交差／入れ子を見分け、研究デザインからランダム切片・傾きのformula候補を説明できることです。初回はモデルを適合できなくても構いません。",
-        "`出力読解` では、固定効果、分散成分、特異適合、条件付き／周辺予測がどの母集団への推論かを読みます。係数表だけでなく、一般化単位と診断を言葉にできることを優先します。",
-        "`任意実装` は、`MixedModels.jl` によるLMM／GLMMの適合、モデル比較、bootstrap、grouped validationです。あらかじめ手元のプロジェクト環境に必要なパッケージを準備してから実行し、この章の途中で環境を変更しません。",
+        "**まず考えること**　同じ人の回答どうしや、同じ問題への回答どうしは似ることがあります。条件が同じ人の中で変わるのか、人ごとに異なるのかを確認し、誰がどの問題に答えたかを図にしましょう。",
+        "**結果の読み方**　モデル式から、参加者や項目によって変わるのが基準値か、条件の効果かを読みます。結果を誰に、どの項目にまで当てはめられるかも考えます。",
+        "**自分で試す（任意）**　モデル式を読めるようになったら、`MixedModels.jl` でモデルを当てはめます。診断結果や、参加者ごとにデータを分けたときの予測も確認できます。",
       ],
     },
     {
@@ -32,7 +36,7 @@ export default {
     {
       t: "長形式で生成過程を作る",
       b: [
-        "60人×12項目×2条件の長形式データを作ります。groupは参加者間、conditionは参加者内です。条件を−0.5／+0.5に中心化すると、切片とgroup主効果は条件平均における値になります。",
+        "60人×12項目×2条件の長形式データを作ります。groupは参加者間、conditionは参加者内です。条件Aを0、Bを1とし、それぞれから0.5を引きます。すると切片は群0でのAとBの平均、group主効果は両条件を等しく重みづけた群差になります。",
       ],
       code: `using MixedModels, GLM, DataFrames, Distributions, Random, Statistics
 rng = Xoshiro(3401)
@@ -47,10 +51,11 @@ group = group_by_subj[subj_id]
 subj_intercept = randn(rng, n_subj) .* 80
 subj_slope = randn(rng, n_subj) .* 35
 item_intercept = randn(rng, n_item) .* 35
+trial_noise = [randn(rng) * 50 for _ in eachindex(subj_id)]
 rt = 500 .+ 30 .* group .+ 40 .* condition_centered .+
      20 .* group .* condition_centered .+
      subj_intercept[subj_id] .+ subj_slope[subj_id] .* condition_centered .+
-     item_intercept[item_id] .+ randn(rng, length(subj_id)) .* 50
+     item_intercept[item_id] .+ trial_noise
 
 rt_df = DataFrame(subj = string.("S", subj_id), item = string.("I", item_id),
     group = group, condition = condition,
@@ -60,11 +65,12 @@ println((observations = nrow(rt_df), subjects = length(unique(rt_df.subj)),
       out: `(observations = 1440, subjects = 60, items = 12)`,
       a: [
         "真の固定効果はgroup 30ms、condition 40ms、交互作用20msです。参加者切片SD80、参加者条件傾きSD35、項目切片SD35、試行残差SD50も生成過程へ入れました。",
-        "`Xoshiro(3401)`を関数へ明示的に渡す流れと同じで、他のセルやライブラリが乱数を使っても、この例の系列を汚しません。",
+        "`trial_noise` は、表の行順に1試行ずつ作った偶然のばらつきです。同じ種でも、`randn(rng)` を繰り返す場合と、`randn(rng, 1440)` でまとめて引く場合では、乱数の並びが変わることがあります。掲載例を確かめるときは引き方もそろえましょう。",
       ],
     },
     {
       t: "固定効果とランダム効果を式で読む",
+      rNote: "Rの `lme4::lmer` で書く `group:condition_centered` に対応する交互作用が、ここでは `group & condition_centered` です。`(1 + condition_centered | subj)` は参加者ごとに切片と条件差が変わることを表します。推定値を比べるときは同じ表を使い、R側で `REML = FALSE` を指定して、この例と同じ最尤法にそろえます。",
       b: [
         "`rt ~ 1 + group + condition_centered + group & condition_centered` が母集団平均として説明する固定効果です。Juliaの式では`&`が交互作用を作ります。group=0における条件差がcondition係数、群によって条件差がどれだけ変わるかが交互作用です。",
         "`(1 | subj)`は参加者ごとの切片、`(1 + condition_centered | subj)`は切片と条件傾きの両方を参加者ごとに変えます。`(1 | item)`は項目ごとの基準差です。縦棒の右が一般化単位、左がその単位で変動を許す係数です。",
@@ -72,11 +78,11 @@ println((observations = nrow(rt_df), subjects = length(unique(rt_df.subj)),
       code: `m_slope = fit(MixedModel,
     @formula(rt ~ 1 + group + condition_centered + group & condition_centered +
                  (1 + condition_centered | subj) + (1 | item)),
-    rt_df; progress = false)
+    rt_df; REML = false, progress = false)
 println(round.(coef(m_slope), digits = 2))`,
       out: `[475.08, 49.32, 47.22, 27.08]`,
       a: [
-        "係数は順に切片、group、condition、交互作用です。真値30に対してgroup推定49.32が離れているのは、参加者間効果が60人の個人差の影響を受けるためです。1440行あることは、参加者数を1440人へ増やしたことを意味しません。",
+        "4つの数値は順に、切片、群の差、基準群での条件差、群による条件差の違いです。群の差の推定値は49.32ミリ秒で、データを作るときに設定した30ミリ秒から離れています。1440行あっても参加者は60人なので、各群にどんな人が入ったかが結果に影響します。",
         "ランダム効果は観測された水準一つずつの固定係数を増やすのではなく、水準間の分布を推定して部分プーリングします。個々の条件付きモードを母集団の独立な固定値と混同しません。",
       ],
     },
@@ -129,28 +135,29 @@ println((random_intercept = round(stderror(m_intercept)[3], digits = 2),
       t: "mixed designは主効果と交互作用で表す",
       b: [
         "groupがbetween、conditionがwithinのmixed designは、固定効果`group + condition + group & condition`と、参加者内操作に対応する参加者ランダム効果で表せます。groupは各参加者内で変化しないため、groupのランダム傾きを参加者内から推定することはできません。",
-        "−0.5／+0.5のconditionと0／1のgroupでは、切片はgroup=0の条件平均、group主効果は条件平均での群差、condition主効果はgroup=0の条件差、交互作用は群間のdifference-in-differencesです。符号化と参照群を報告しないと、同じモデルでも係数の文章が変わります。",
+        "−0.5／+0.5のconditionと0／1のgroupでは、切片はgroup=0の条件平均、group主効果は条件平均での群差、condition主効果はgroup=0の条件差、交互作用は群間のdifference-in-differencesです。符号化と参照群を報告しましょう。補講18では条件に割り当てる数値を変え、係数と予測を比べます。",
         "交互作用があるとき、主効果だけで『conditionの効果』を総括しません。事前に定めた群別条件差や条件別群差をモデルから予測し、多重性を考慮した下位比較へ接続します。",
       ],
     },
     {
       t: "時変共変量をwithinとbetweenへ分解する",
       b: [
-        "日々のストレス`x_raw`のような時変共変量には、『普段ストレスが高い人ほど高い』between関係と、『同じ人が普段より高い日に高い』within関係が混ざります。生の一係数へ押し込むと、二つの問いが識別できません。",
-        "参加者平均`x_between`と、各観測から参加者平均を引いた`x_within`へ分けます。これは単なるVIF対策ではなく、研究上異なる効果をモデル化するperson-mean centeringです。",
+        "日々のストレス `x_raw` と疲労度 `y` の関係を考えます。「普段からストレスが高い人ほど疲労度も高いか」は参加者間（between）の問いです。「同じ人でも普段よりストレスの高い日に疲労度が高いか」は参加者内（within）の問いです。得点をそのまま入れた係数だけでは、2つを区別できません。",
+        "参加者平均`x_between`と、各観測から参加者平均を引いた`x_within`へ分けます。個人平均を引く操作を個人平均中心化（person-mean centering）といいます。補講19で小さな表を使って練習できます。合成データを作るときの `latent_mean` は実際の調査では見えないので、分析には観測した `x_raw` だけから2列を作ります。",
       ],
       code: `rng_context = Xoshiro(3402)
 n_context, n_obs = 80, 10
 person_mean = randn(rng_context, n_context)
 u_context = randn(rng_context, n_context) .* 0.8
 subj_context = repeat(1:n_context, inner = n_obs)
-x_between = repeat(person_mean, inner = n_obs)
-x_within = randn(rng_context, n_context * n_obs)
-x_raw = x_between + x_within
-y = 10 .+ 3 .* x_between .+ x_within .+
+latent_mean = repeat(person_mean, inner = n_obs)
+deviation = randn(rng_context, n_context * n_obs)
+x_raw = latent_mean + deviation
+y = 10 .+ 3 .* latent_mean .+ deviation .+
     repeat(u_context, inner = n_obs) .+ randn(rng_context, n_context * n_obs) .* 0.8
-context = DataFrame(subj = string.("S", subj_context), x_raw = x_raw,
-    x_between = x_between, x_within = x_within, y = y)
+context = DataFrame(subj = string.("S", subj_context), x_raw = x_raw, y = y)
+transform!(groupby(context, :subj), :x_raw => mean => :x_between)
+context.x_within = context.x_raw .- context.x_between
 
 m_raw = fit(MixedModel, @formula(y ~ 1 + x_raw + (1 | subj)), context;
     progress = false)
@@ -160,9 +167,9 @@ m_split = fit(MixedModel,
 println((conflated = round(coef(m_raw)[2], digits = 2),
          between = round(coef(m_split)[2], digits = 2),
          within = round(coef(m_split)[3], digits = 2)))`,
-      out: `(conflated = 1.03, between = 3.02, within = 1.0)`,
+      out: `(conflated = 1.03, between = 2.85, within = 1.0)`,
       a: [
-        "生成時のbetween効果3、within効果1を分解モデルは3.02と1.00に復元しました。生の`x_raw`だけでは1.03となり、between関係をほぼ見失っています。",
+        "観測した10回の平均を使うと、参加者間の傾きは2.85、参加者内は1.00です。10回の平均には日々の変動が残るため、データ生成時に設定した長期平均の傾き3とずれます。生の `x_raw` の傾き1.03だけから、この2つの関係は読み取れません。",
         "実データでは時間順序、未測定交絡、測定誤差も残ります。within化したから因果効果になった、参加者固定効果と同じ問題をすべて解いた、とは主張しません。",
       ],
     },
@@ -178,7 +185,7 @@ println((conflated = round(coef(m_raw)[2], digits = 2),
     {
       t: "個人別軌跡を生成し、ランダム時間傾きを復元する",
       b: [
-        "100人をbaselineから11か月後まで追跡します。treatmentは参加者間、timeと`x_within`は参加者内、`x_between`は参加者平均です。生成過程には個人別切片・時間傾きと、lag-1係数0.7の時系列誤差を入れます。",
+        "100人をbaselineから11か月後まで追跡します。treatmentは参加者間、timeは参加者内で変わります。ここではシミュレーションで設定した個人の長期平均を`x_between`、そこからの偏差を`x_within`として使います。12回分の観測平均とは区別します。生成過程には個人別切片・時間傾きと、lag-1係数0.7の時系列誤差を入れます。",
       ],
       code: `rng_panel = Xoshiro(3420)
 n_panel_subj, n_panel_time = 100, 12
@@ -284,7 +291,7 @@ println((
       ],
       code: `m_reduced = fit(MixedModel,
     @formula(rt ~ 1 + group + condition_centered +
-                 (1 + condition_centered | subj) + (1 | item)), rt_df)
+                 (1 + condition_centered | subj) + (1 | item)), rt_df; REML = false, progress = false)
 lr = deviance(m_reduced) - deviance(m_slope)
 p_lr = ccdf(Chisq(1), lr)
 println((lr = round(lr, digits = 2), p = round(p_lr, digits = 4)))`,
@@ -367,7 +374,7 @@ println((log_odds = round(coef(m_binary)[2], digits = 2),
     {
       t: "Bernoulliでもランダム傾きをデザインから入れる",
       b: [
-        "0/1反応でも、条件効果が参加者ごとに異なる設計ならランダム傾きを検討します。ランダム切片だけでは、参加者ごとの基準成功率は変えられても条件差は全員同じに固定されます。各参加者が両条件を経験して初めて、その傾き分散をデータが支えます。",
+        "0/1反応でも、条件効果が参加者ごとに異なる設計ならランダム傾きを検討します。このモデルで全員に共通なのは対数オッズの条件差です。ランダム切片によって基準の成功確率が変わると、確率の差は人によって変わります。各参加者が両条件を経験して初めて、その傾き分散をデータが支えます。",
         "この例ではランダム切片だけの条件係数SEは0.099、ランダム傾きを入れると0.136です。条件差の個人差を0へ固定したモデルは確信過剰でした。平均条件効果の符号だけでなく、誰・どの項目を越えて一般化するかをランダム構造へ反映します。",
       ],
       code: `logistic_glmm(x) = inv(1 + exp(-x))
@@ -567,9 +574,9 @@ println((
       ],
     },
     {
-      t: "sjPlot相当は一つではなく役割で組み合わせる",
+      t: "sjPlotの表と予測図をJuliaで作るには",
       b: [
-        "Juliaにも便利な部品はありますが、RのsjPlotにあるtab_modelとplot_modelを一つで置き換える定番パッケージは、現状ありません。モデル表はcoeftable／RegressionTables.jl、固定効果に基づく予測・EM平均はEffects.jl、描画はCairoMakie.jl、ランダム効果の専門図はMixedModelsMakie.jl、という組合せが実務的です。",
+        "RのsjPlotで `tab_model` と `plot_model` を使っていたら、Juliaでは表、予測、作図に分けて考えましょう。モデル表はcoeftable／RegressionTables.jl、固定効果に基づく予測・EM平均はEffects.jl、描画はCairoMakie.jl、ランダム効果の専門図はMixedModelsMakie.jl、という組合せが実務的です。",
         "最も堅い既定経路は、DataFrame(coeftable(model))で固定効果を表にし、VarCorr(model)でランダム効果と残差を別に確認することです。係数フォレスト図も、この係数表の推定値と区間をCairoMakieへ渡せば作れます。表の体裁より先に、固定効果・分散成分・条件付き予測のどれを示す図かを決めます。",
         "なお `MixedModels 5.8.0` を使う環境では、最新の `RegressionTables 0.7` 系と依存関係が衝突することがあり、共存できる `0.5.10` 系が入る場合があります。ただし `0.5.10` の混合モデル表はランダム効果を表示せず、既定の推定法・R²欄も誤解を招くため、固定効果の横並び比較だけに限定します。新しい版の `render=AsciiTable()` ではなく、0.5系の `renderSettings=asciiOutput()` を使う点にも注意します。",
       ],
@@ -596,56 +603,56 @@ println((fixed_rows = nrow(fixed_table),
     {
       t: "plot_model(type=\"pred\")にはEffectsを使う",
       b: [
-        "Effects.effectsは、指定した参照グリッドで固定効果に基づく予測、標準誤差、区間を返します。ここではランダム効果を0とした母集団レベルの線形予測であり、個人別予測でも、ランダム効果分布を積分したGLMMの完全なmarginal probabilityでもありません。何を平均した予測かをキャプションへ書きます。",
+        "`Effects.effects` は、予測したい値の組み合わせ（参照グリッド）ごとに固定効果に基づく予測、標準誤差、区間を返します。ここでは反応時間の線形混合モデル（LMM）で、参加者と項目のランダム効果を0に固定します。恒等リンクのこの例では、平均0のランダム効果で平均した値とも一致します。二項GLMMでは一般にこの一致がなくなる点に注意しましょう。",
         "groupを0／1の数値で入れたモデルでは、emmeans(m_slope)へ任せると連続変数として平均0.5が参照値になります。0と1の両群を比べたいなら、effectsまたはemmeansのlevelsへ明示します。参照グリッドは作図上の飾りではなく、推定対象そのものです。",
       ],
       code: `using Effects
 design = Dict(:group => [0, 1],
               :condition_centered => [-0.5, 0.5])
-effect_grid = effects(design, m_slope)
-println(select(effect_grid, :group, :condition_centered,
-    :rt => ByRow(x -> round(x, digits = 2)) => :predicted_rt))
+effect_grid = effects(design, m_slope; level = 0.95)
+for row in eachrow(effect_grid)
+    println((row.group, row.condition_centered, round(row.rt, digits = 2)))
+end
 
 em = emmeans(m_slope; levels = design, ci_level = 0.95)
 all_pairs = empairs(m_slope; levels = design,
                     dof = Inf, ci_level = 0.95)
 println((means = nrow(em), all_pairwise_comparisons = nrow(all_pairs)))`,
-      out: `4×3 DataFrame
- Row │ group  condition_centered  predicted_rt
-─────┼─────────────────────────────────────────
-   1 │     0                -0.5        451.47
-   2 │     1                -0.5        487.25
-   3 │     0                 0.5        498.69
-   4 │     1                 0.5        561.56
+      out: `(0, -0.5, 451.47)
+(1, -0.5, 487.25)
+(0, 0.5, 498.69)
+(1, 0.5, 561.56)
 (means = 4, all_pairwise_comparisons = 6)`,
       a: [
+        "各行の数値は群、条件コード、平均反応時間の順です。`effects` の既定の幅は推定値の上下に標準誤差1つ分です。`level = 0.95` を指定すると、群0・条件Aの平均451.47ミリ秒に対する95%信頼区間は417.44〜485.50ミリ秒です。次の1試行の予測区間とは異なります。",
         "2×2の4セルからは6通りの全ペアが生じますが、すべてが研究質問ではありません。群ごとの条件差、条件ごとの群差、difference-in-differencesのどれを検定するかを先に定め、不要な比較を『下位検定』の名で自動生成しません。",
-        "empairsのdof=Infは漸近z近似です。混合モデルの分母自由度には一意な定義がなく、padjustにはMultipleTesting.jl等の補正関数を渡せますが、CIは自動では同時区間になりません。小標本・境界推定・多数比較ではbootstrapや事前コントラストも検討します。",
+        "`empairs` の `dof = Inf` は漸近z近似です。混合モデルの分母自由度には一意な定義がなく、padjustにはMultipleTesting.jl等の補正関数を渡せますが、CIは自動では同時区間になりません。小標本・境界推定・多数比較ではbootstrapや事前コントラストも検討します。",
       ],
     },
     {
       t: "効果図は予測値と区間から明示的に作る",
       b: [
-        "plot_modelの予測図に近い図は、effect_gridをCairoMakieへ渡して作ります。生データ図、条件付き個人軌跡、固定効果予測図は別の図です。ここでは点と線が固定効果予測、帯が点ごとのWald 95%区間であることを軸とキャプションで明示します。",
+        "plot_modelの予測図に近い図は、effect_gridをCairoMakieへ渡して作ります。生データ図、条件付き個人軌跡、固定効果予測図は別の図です。AとBの点は固定効果から求めた平均反応時間、縦棒は各平均のWald 95%信頼区間です。重なりを避けるために点を左右へ少しずらします。",
       ],
       code: `using CairoMakie
 fig = Figure(size = (640, 400))
-ax = Axis(fig[1, 1], xlabel = "condition (centered)",
+ax = Axis(fig[1, 1], xticks = ([-0.5, 0.5], ["A", "B"]),
+          title = "Predicted RT with 95% confidence intervals",
           ylabel = "fixed-effect prediction (ms)")
 
 for (g, label, color) in [(0, "group 0", :steelblue),
                           (1, "group 1", :darkorange)]
     d = filter(:group => ==(g), effect_grid)
-    band!(ax, d.condition_centered, d.lower, d.upper;
-          color = (color, 0.18))
-    lines!(ax, d.condition_centered, d.rt; color, label)
-    scatter!(ax, d.condition_centered, d.rt; color)
+    x = d.condition_centered .+ (g == 0 ? -0.05 : 0.05)
+    rangebars!(ax, x, d.lower, d.upper; color, whiskerwidth = 12)
+    scatter!(ax, x, d.rt; color, label)
 end
+xlims!(ax, -0.85, 0.85)
 axislegend(ax; position = :lt)
 fig`,
       a: [
         "係数図ならDataFrame(coeftable(m_slope))から推定値とCIを作り、rangebars!とscatter!へ渡します。ランダム効果の縮約値・分散診断を可視化したい場合はMixedModelsMakie.jlが候補ですが、固定効果の効果図とは目的が異なります。",
-        "便利な関数が作った美しい図でも、参照群、連続共変量の固定値、カテゴリ水準の重み、link／responseスケール、ランダム効果を条件づけたか積分したかが不明なら再現不能です。図を出力の終点ではなく、推定対象を監査する表面として使います。",
+        "二項GLMMの `m_binary` で確率を描くには `effects(Dict(:condition => [0, 1]), m_binary; invlink = AutoInvLink())` と指定します。ここで得るのはランダム効果を0に固定した確率です。補講20では参加者と項目を選び、分布全体で平均した確率とも比べられます。",
       ],
     },
     {

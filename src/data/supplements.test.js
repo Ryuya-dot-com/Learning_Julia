@@ -80,7 +80,8 @@ describe("追加公開補講3本の学習契約", () => {
     for (const title of ["エラーメッセージの読み方", "文字列処理", "分布のカタログ"]) {
       expect(roadmap).toContain(`${title}(公開中)`);
     }
-    expect(readme).toContain("番号付き全37レッスンを公開中");
+    expect(readme).toContain("番号付き全37レッスン");
+    expect(readme).toContain("このリポジトリの収録内容");
     expect(readme).not.toContain("基礎編 9レッスン");
   });
 });

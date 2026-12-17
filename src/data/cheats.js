@@ -31,7 +31,8 @@ export const CHEATS = [
     title: "型と数値精度",
     group: "基礎",
     rows: [
-      ["typeof(x)", "型を調べる"],
+      ["typeof(x)", "値の型を調べる"],
+      ["zero(x)", "数値 x と同じ型のゼロを作る"],
       ["Int64 / Float64", "整数 / 倍精度小数"],
       ["String / Bool", "文字列 / 真偽値"],
       ["isapprox(a, b)", "丸め誤差を考慮して比べる"],
@@ -54,7 +55,10 @@ export const CHEATS = [
       ["x = [1, 2, 3]", "配列を作る"],
       ["x[1] / x[end]", "最初 / 最後の要素(1始まり)"],
       ["push!(x, 9)", "末尾に追加する"],
-      ["sum(x) / length(x)", "合計 / 要素数"],
+      ["work = rt", "同じ配列にもう1つ名前をつける"],
+      ["work = copy(rt)", "数値の配列を複製し、元の値を残す"],
+      ["work === rt", "同じ配列を指しているか調べる"],
+      ["sum(x) / length(x)", "各値の合計を要素数で割って平均を求める"],
     ],
   },
   {
@@ -73,6 +77,8 @@ export const CHEATS = [
     rows: [
       ["for i in 1:5 ... end", "1〜5 でくり返す"],
       ["for d in 配列 ... end", "要素を順に処理する"],
+      ["for i in eachindex(x) ... end", "配列の位置を順にたどる"],
+      ["out = similar(x, Float64)", "同じ形の出力先を用意する。全要素に書き込んでから使う"],
     ],
   },
   {
@@ -82,6 +88,8 @@ export const CHEATS = [
       ["function f(x) ... end", "関数を定義する"],
       ["return 値", "値を返す"],
       ["f(x) = x^2", "1行の短縮形"],
+      ["gap(x::Real, y::Real) = x - y", "実数を2つ受け取るメソッドを定義する"],
+      ["applicable(gap, x, y)", "この引数で呼べるメソッドがあるか調べる"],
     ],
   },
   {
@@ -108,6 +116,7 @@ export const CHEATS = [
     group: "データ操作・保存",
     rows: [
       ["f.(x) / x .+ 1", "全要素に関数・演算を適用"],
+      ["work .= work ./ 1000", "小数の配列の各値を1000で割って上書きする"],
       ["[x^2 for x in xs if x > 0]", "条件つきの配列内包表記"],
       ["Dict(\"cong\" => 1)", "キーと値の辞書を作る"],
       ["ismissing(x) / skipmissing(v)", "欠損判定 / 欠損を除いて集計"],
@@ -128,6 +137,7 @@ export const CHEATS = [
     group: "データ操作・保存",
     rows: [
       ["select(df, :id, :rt)", "必要な列だけを選ぶ"],
+      ["df[!, :rt] / df[:, :rt]", "表の列を共有する / コピーを取り出す"],
       ["subset(df, :rt => ByRow(<(800)))", "条件に合う行を残す"],
       ["combine(groupby(df, :cond), :rt => mean)", "条件ごとに集計する"],
       ["leftjoin(a, b, on = :id)", "キー列で2つの表を結合"],
@@ -177,6 +187,11 @@ export const CHEATS = [
     title: "回帰・GLM・混合効果モデル",
     group: "可視化・統計・モデル",
     rows: [
+      ['DummyCoding(base = "A")', "Aを基準に他の条件との差を係数にする"],
+      ['EffectsCoding(base = "A")', "2条件でAを−1、Bを+1に符号化する"],
+      ["transform!(groupby(d, :id), :x => mean => :between)", "各行に個人平均を付ける。個人平均中心化は d.x .- d.between"],
+      ["effects(design, m; level = 0.95)", "Effects.jlで参照グリッド上の予測と95%信頼区間を求める"],
+      ["effects(design, m; invlink = AutoInvLink())", "二項GLMMの固定効果から成功確率を求める"],
       ["lm(@formula(y ~ x + z), df)", "線形回帰(OLS)を当てはめる"],
       ["glm(@formula(y ~ x), df, Binomial(), LogitLink())", "ロジスティック回帰(二値応答)"],
       ["fit(MixedModel, @formula(y ~ 1 + x + (1 | id)), df)", "参加者変量効果を含む混合モデル"],
@@ -187,7 +202,7 @@ export const CHEATS = [
     title: "型安定性とメモリ割当(中級)",
     group: "高速化・並列・独自推定",
     rows: [
-      ["@code_warntype f(x)", "型不安定な変数(Any / Union)を診断"],
+      ["@code_warntype f(x)", "Body の行で返り値の型推論の結果を読む"],
       ["@views X[:, j]", "列スライスをコピーせず参照する"],
       ["rand!(rng, buf) / copy(buf)", "事前確保配列の再利用 / 履歴保存"],
       ["@allocated f(x)", "2回目以降のヒープ割当バイト数"],
@@ -267,7 +282,7 @@ export const CHEATS = [
     title: "開発快適化・テスト・論文表出力(実用ツール)",
     group: "データ操作・保存",
     rows: [
-      ["using Revise; includet(\"src/fns.jl\")", "再起動ゼロで関数保存を即時反映(TTFX回避)"],
+      ["using Revise; includet(\"src/fns.jl\")", "同じ対話画面でファイルの関数定義の変更を取り込む"],
       ["@testset \"...\" begin @test isapprox(a, b; atol=1e-8) end", "標準Testで前処理・集計の自動検算を固定"],
       ["@test_throws ArgumentError f(bad)", "異常入力で黙って壊れず意図した例外で止まるか検証"],
       ["@btime f($x)", "グローバル変数を$補間しウォームアップ後の最小時間を計測"],

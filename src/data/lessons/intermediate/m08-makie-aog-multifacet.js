@@ -4,6 +4,10 @@ export default {
   id: "makie-aog-multifacet",
   title: "多次元・反復データの可視化設計：MakieレイアウトとAlgebraOfGraphics",
   tag: "複合パネルGridLayout・対応Spaghettiと個人内CI・リンク尺度リボン・知覚均等配色・AoG文法を設計する",
+  reflection: {
+    question: "平均は同じでも、個人ごとの変化の向きが違うかもしれません。2時点の測定をどう描きますか？",
+    answer: "時点ごとに各人の点を置き、同じ人の2点を線で結びます。どの人がどちらに動いたかを追えるので、逆向きの変化が平均で打ち消されても気づけます。",
+  },
   pages: [
     {
       t: "Makie 3バックエンドの統一設計と GridLayout による複合論文図",

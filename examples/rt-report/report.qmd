@@ -1,0 +1,109 @@
+---
+title: "文字と色が違うと、反応は遅くなる？"
+subtitle: "反応時間の研究実習　｜　参加者ごとの条件差"
+lang: ja
+engine: julia
+format:
+  html:
+    embed-resources: true
+    code-fold: true
+    code-summary: "Juliaのコードを読む"
+    theme: cosmo
+    toc: false
+    fig-format: png
+execute:
+  daemon: false
+---
+
+たとえば「赤」という文字が赤いインクで書かれていれば「赤」、青いインクなら「青」と答えます。文字の意味とインクの色が一致するときと、食い違うときで、色を答えるまでの時間を比べます。同じ人の中で「不一致 − 一致」を求めるため、差が正なら不一致のほうが遅かったと読めます。
+
+```{julia}
+#| output: false
+#| code-summary: "パッケージを読み込む"
+using CSV, DataFrames, Statistics, Printf, CairoMakie
+CairoMakie.activate!(type = "png")
+```
+
+```{julia}
+#| output: asis
+#| code-summary: "データを集計して本文の数値を作る"
+
+# 正解だけなら true、誤答も含めるなら false
+correct_only = true
+df = CSV.read("rt_data.csv", DataFrame)
+# correct 列が true の行を選ぶ。コロンは全列を残す指定
+rows = correct_only ? df[df.correct, :] : df
+rule = correct_only ? "正解のみ" : "全試行"
+
+# 参加者と条件の組ごとに平均し、1人1行に並べ直す
+groups = groupby(rows, [:id, :cond])
+means = combine(groups, :rt => mean => :avg)
+people = unstack(means, :id, :cond, :avg)
+sort!(people, :id)
+@assert people.id == sort(unique(df.id))
+@assert !any(ismissing, people.cong) && !any(ismissing, people.incong)
+
+# 各参加者の差を、1人ずつ同じ重みで平均する
+people.gap = people.incong .- people.cong
+gap = mean(people.gap)
+direction = gap > 0 ? "長く" : "短く"
+
+println("::: {.callout-note icon=false}")
+println("## この練習データで分かったこと")
+println()
+println("参加者$(nrow(people))人の全$(nrow(df))試行中、$(nrow(rows))試行（$(rule)）を集計しました。")
+println()
+if iszero(gap)
+    println("参加者ごとの条件差の平均は0ミリ秒でした。")
+else
+    @printf("不一致のほうが一致より、反応時間が平均で **%.2fミリ秒** %sなりました。\n", abs(gap), direction)
+end
+println(":::")
+println()
+```
+
+## 一人ずつの結果
+
+単位はすべてミリ秒です。最後の列は、同じ行の「不一致」から「一致」を引いた値です。
+
+```{julia}
+#| output: asis
+#| code-summary: "参加者別の表を作る"
+println("| 参加者 | 一致 | 不一致 | 差 |")
+println("|:---|---:|---:|---:|")
+for row in eachrow(people)
+    @printf("| %s | %.2f | %.2f | %.2f |\n",
+            row.id, row.cong, row.incong, row.gap)
+end
+@printf("| **平均** | **%.2f** | **%.2f** | **%.2f** |\n\n",
+        mean(people.cong), mean(people.incong), gap)
+```
+
+小数第2位まで表示しています。計算には丸める前の値を使うため、表にある平均値どうしを引いた結果と、差の平均が0.01ミリ秒ずれることがあります。
+
+## 3人の差はどのくらい違う？
+
+点は一人ひとりの差、破線は3人の平均です。縦軸の単位はミリ秒（ms）です。上にある点ほど、不一致のときにかかった時間が一致のときより長くなります。
+
+```{julia}
+#| code-summary: "CairoMakieで個人ごとの差と平均を描く"
+#| output: false
+
+x = 1:nrow(people)
+fig = Figure(size = (560, 280), fontsize = 19)
+ax = Axis(fig[1, 1], ylabel = "ms", xticks = (x, string.(people.id)),
+          xgridvisible = false, yticks = 0:20:120)
+# どちらの集計でも同じ目盛りで比べられるようにする
+ylims!(ax, 0, 120)
+hlines!(ax, [gap], linestyle = :dash, linewidth = 2, color = "#20675a")
+scatter!(ax, x, people.gap, markersize = 18, color = "#6d3e86")
+save("rt-gaps.png", fig, px_per_unit = 2)
+```
+
+![一人ずつの差と3人の平均](rt-gaps.png){width=560 fig-alt="参加者ごとの条件差。値は上の表の差の列に対応する。P01が最も小さく、P03が最も大きい。"}
+
+## なぜ一人ずつ計算するのか
+
+同じ参加者が何度も答えています。正解だけを使うと、一致と不一致で残る試行数が人によって異なります。各人の差を先に求めれば、正解数が多い人にも少ない人にも同じ重みを与えられます。
+
+この結果は少人数の練習用データを要約したものです。ほかの人にも同じ差が出るかは、この3人の結果だけでは判断できません。

@@ -69,7 +69,7 @@ describe("R・Stan・Python連携トラック", () => {
 
     expect(download).toEqual({
       path: "templates/reproducible-study-template.tar",
-      label: "R・Stan bridge入り研究projectをdownload (.tar)",
+      label: "R・Stan連携用の研究テンプレートを保存 (.tar)",
     });
     for (const file of [
       "code/run_r_bridge.jl",
@@ -138,10 +138,11 @@ describe("R・Stan・Python連携トラック", () => {
 
   it("実行検査と、未確認の埋め込み連携・第三者引き継ぎを区別する", () => {
     const templateReadme = read("examples/reproducible-study/README.md");
-    const roadmap = read("public/roadmap.html");
+    const roadmap = read("validation/maintenance-roadmap.html");
 
     expect(templateReadme).toContain("## 第三者へ渡す前の確認");
-    expect(templateReadme).toContain("第三者による引き継ぎ確認は未実施です");
+    expect(templateReadme).not.toContain("未実施");
+    expect(read("CONTRIBUTING.md")).toContain("第三者による引き継ぎ確認は未実施です");
     expect(roadmap).toContain("ACTUAL_HANDOFFS_0");
     expect(roadmap).toContain("理解率や教育効果の根拠にはしません");
     expect(roadmap).toContain("Linux／WindowsのCI");
@@ -149,8 +150,10 @@ describe("R・Stan・Python連携トラック", () => {
     expect(roadmap).toContain("RCall・JuliaCallの埋め込み実行は定期CIの対象ではありません");
     for (const id of ["julia-to-r", "r-to-julia", "julia-python-ml-bridge"]) {
       const text = JSON.stringify(LESSONS.find((lesson) => lesson.id === id).pages[0]);
-      expect(text).toContain("定期CIの実行対象ではありません");
-      expect(text).toContain("Rscript経由の連携とは別です");
+      expect(text).not.toContain("定期CI");
+      expect(text).toContain("必要です");
+      expect(text).toContain("確認しましょう");
+      if (id !== "julia-python-ml-bridge") expect(text).toContain("Rscript");
     }
   });
 });

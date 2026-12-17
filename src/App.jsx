@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from "react";
 import { C, JP, GLOBAL_CSS } from "./theme.js";
 import { LessonView, Home, CheatSheet, ToolkitView, Sidebar } from "./views.jsx";
 import { LESSONS, loadLesson } from "./data/lessons/index.js";
+import { LEARNING_PATHS } from "./data/toolkit.js";
 import { parseHashRoute, formatHashRoute } from "./route.js";
 
 /* ============================================================
@@ -14,7 +15,12 @@ import { parseHashRoute, formatHashRoute } from "./route.js";
 // - 番号付きレッスンは num 連番で次へ。最後の番号付きが終端で、
 //   番号なしトラック(bridge/extra)へは流れ込まない
 // - 番号なしレッスンは同一セクション内のみ次へ
-function nextLessonOf(lesson) {
+function nextLessonOf(lesson, path) {
+  // 選択コース内では、番号やセクションをまたいでも指定順に進める。
+  if (Array.isArray(path.lessonIds)) {
+    const index = path.lessonIds.indexOf(lesson.id);
+    if (index >= 0) return LESSONS.find((l) => l.id === path.lessonIds[index + 1]) || null;
+  }
   if (lesson.num != null) {
     return LESSONS.find((l) => l.num === lesson.num + 1) || null;
   }
@@ -23,7 +29,7 @@ function nextLessonOf(lesson) {
   return secLessons[i + 1] || null;
 }
 
-function LessonRoute({ meta, step, onStepChange, progress, onSolve, onHome, onOpen, onCheat, onToolkit }) {
+function LessonRoute({ meta, step, onStepChange, progress, activePath, onAnswer, onHome, onOpen, onCheat, onToolkit }) {
   const [state, setState] = useState({ lesson: null, error: null });
 
   useEffect(() => {
@@ -60,15 +66,18 @@ function LessonRoute({ meta, step, onStepChange, progress, onSolve, onHome, onOp
   }
 
   const lesson = state.lesson;
-  const next = nextLessonOf(meta);
+  const next = nextLessonOf(meta, activePath);
+  const done = progress.done[lesson.id] || [];
+  const missed = progress.missed[lesson.id] || [];
   return (
     <LessonView
       lesson={lesson}
+      activePath={activePath}
       step={step}
       onStepChange={onStepChange}
-      doneSet={new Set(progress.done[lesson.id] || [])}
-      firstSet={new Set(progress.first[lesson.id] || [])}
-      onSolve={(i, first) => onSolve(lesson.id, i, first)}
+      doneSet={new Set(done)}
+      firstSet={new Set(done.filter((i) => !missed.includes(i)))}
+      onAnswer={(i, correct) => onAnswer(lesson.id, i, correct)}
       onHome={onHome}
       hasNext={next != null}
       onNextLesson={() => next && onOpen(next.id)}
@@ -78,10 +87,21 @@ function LessonRoute({ meta, step, onStepChange, progress, onSolve, onHome, onOp
   );
 }
 
+const ReportGuide = lazy(() => import("./study/ReportGuide.jsx"));
+const ReactionStudy = lazy(() => import("./study/ReactionStudy.jsx"));
+
+function pathForId(id) {
+  return LEARNING_PATHS.find((p) => p.id === id) || LEARNING_PATHS[0];
+}
+
+function homeForPath(path) {
+  return { name: "home", pathId: Array.isArray(path.lessonIds) ? path.id : undefined };
+}
+
 export default function JuliaLearningApp() {
   const [view, setView] = useState(() => (
     typeof window !== "undefined"
-      ? parseHashRoute(window.location.hash, LESSONS) || { name: "home" }
+      ? parseHashRoute(window.location.hash, LESSONS, LEARNING_PATHS) || { name: "home" }
       : { name: "home" }
   ));
   const mainRef = useRef(null);
@@ -113,12 +133,15 @@ export default function JuliaLearningApp() {
 
   useEffect(() => {
     const onLocationChange = () => {
-      const parsed = parseHashRoute(window.location.hash, LESSONS);
+      const parsed = parseHashRoute(window.location.hash, LESSONS, LEARNING_PATHS);
       if (!parsed) return;
+      if (parsed.name === "home") setActivePath(pathForId(parsed.pathId));
       setView((prev) => {
         if (
           prev.name === parsed.name &&
+          prev.pathId === parsed.pathId &&
           prev.id === parsed.id &&
+          prev.recipeId === parsed.recipeId &&
           (prev.step || 1) === (parsed.step || 1) &&
           (prev.tab || "rosetta") === (parsed.tab || "rosetta")
         ) {
@@ -137,6 +160,8 @@ export default function JuliaLearningApp() {
 
   useEffect(() => {
     const title = view.name === "lesson" ? LESSONS.find((l) => l.id === view.id)?.title :
+      view.name === "report" ? "JuliaとQuartoでHTMLレポートを作る" :
+      view.name === "study" ? "反応時間の研究実習" :
       view.name === "cheat" ? "Julia チートシート" :
       view.name === "toolkit" ? "Julia 逆引き・スターターレシピ" : null;
     document.title = title ? `${title} — はじめてのJulia` : "はじめてのJulia — 研究室のためのプログラミング入門";
@@ -146,43 +171,50 @@ export default function JuliaLearningApp() {
     }
     previousView.current = viewKey;
   }, [viewKey]);
-  // done: クリア済み問題 / first: 初見(誤答なし)でクリアした問題。修了と測定を分ける2層設計(仕様5節)
-  const [progress, setProgress] = useState({ done: {}, first: {} });
+  // 再訪時にも初見判定を保つため、未クリアの問題も含めて誤答を記録する。
+  const [progress, setProgress] = useState({ done: {}, missed: {} });
+  const [study, setStudy] = useState({ step: 0 });
+  const [activePath, setActivePath] = useState(() => pathForId(view.pathId));
+  const selectPath = (path) => {
+    setActivePath(path);
+    const home = homeForPath(path);
+    syncHistory(home, "replace");
+    setView(home);
+  };
   const [cheatQuery, setCheatQuery] = useState("");
   const [toolkitQuery, setToolkitQuery] = useState("");
-  const [toolkitRecipeId, setToolkitRecipeId] = useState("");
 
-  const solve = useCallback((lid, i, firstTry) => {
+  const recordAnswer = useCallback((lid, i, correct) => {
+    const key = correct ? "done" : "missed";
     setProgress((prev) => {
-      const cur = prev.done[lid] || [];
+      const cur = prev[key][lid] || [];
       if (cur.includes(i)) return prev;
-      const next = { done: { ...prev.done, [lid]: [...cur, i] }, first: prev.first };
-      if (firstTry) next.first = { ...prev.first, [lid]: [...(prev.first[lid] || []), i] };
-      return next;
+      return { ...prev, [key]: { ...prev[key], [lid]: [...cur, i] } };
     });
   }, []);
 
   const openLesson = useCallback((id) => navigate({ name: "lesson", id, step: 1 }), [navigate]);
-  const openHome = useCallback(() => navigate({ name: "home" }), [navigate]);
+  const openHome = useCallback(() => navigate(homeForPath(activePath)), [navigate, activePath]);
   const openCheat = useCallback((initialQuery) => {
     setCheatQuery(typeof initialQuery === "string" ? initialQuery : "");
     navigate({ name: "cheat" });
   }, [navigate]);
   const openToolkit = useCallback((initialQuery, tab = "rosetta", recipeId = "") => {
     setToolkitQuery(typeof initialQuery === "string" ? initialQuery : "");
-    setToolkitRecipeId(typeof recipeId === "string" ? recipeId : "");
     const normalized = tab === "why" ? "why" : tab === "recipes" ? "recipes" : "rosetta";
-    navigate({ name: "toolkit", tab: normalized });
+    navigate({ name: "toolkit", tab: normalized, recipeId });
   }, [navigate]);
-  const handleToolkitTab = useCallback((tab) => {
+  const handleToolkitTab = useCallback((tab, recipeId) => {
     const normalized = tab === "why" ? "why" : tab === "recipes" ? "recipes" : "rosetta";
-    const nextView = { name: "toolkit", tab: normalized };
+    const nextView = { name: "toolkit", tab: normalized, recipeId };
     syncHistory(nextView, "replace");
     setView(nextView);
   }, [syncHistory]);
 
   const reset = () => {
-    setProgress({ done: {}, first: {} });
+    setProgress({ done: {}, missed: {} });
+    setStudy({ step: 0 });
+    setActivePath(LEARNING_PATHS[0]);
     navigate({ name: "home" });
   };
 
@@ -196,12 +228,25 @@ export default function JuliaLearningApp() {
         step={view.step || 1}
         onStepChange={(step) => handleStepChange(meta.id, step)}
         progress={progress}
-        onSolve={solve}
+        activePath={activePath}
+        onAnswer={recordAnswer}
         onHome={openHome}
         onOpen={openLesson}
         onCheat={openCheat}
         onToolkit={openToolkit}
       />
+    );
+  } else if (view.name === "report") {
+    body = (
+      <Suspense fallback={<p role="status">実習を読み込んでいます…</p>}>
+        <ReportGuide onHome={openHome} rule={study.rule} />
+      </Suspense>
+    );
+  } else if (view.name === "study") {
+    body = (
+      <Suspense fallback={<p role="status">実習を読み込んでいます…</p>}>
+        <ReactionStudy state={study} setState={setStudy} onHome={openHome} />
+      </Suspense>
     );
   } else if (view.name === "cheat") {
     body = <CheatSheet onHome={openHome} onToolkit={openToolkit} initialQuery={cheatQuery} />;
@@ -213,18 +258,21 @@ export default function JuliaLearningApp() {
         onCheat={openCheat}
         initialQuery={toolkitQuery}
         initialTab={view.tab || "rosetta"}
-        initialRecipeId={toolkitRecipeId}
+        initialRecipeId={view.recipeId}
         onTabChange={handleToolkitTab}
       />
     );
   } else {
     body = (
       <Home
+        studyStep={study.step}
         lessons={LESSONS}
         progress={progress}
         onOpen={openLesson}
         onCheat={openCheat}
         onToolkit={openToolkit}
+        activePath={activePath}
+        setActivePath={selectPath}
         onReset={reset}
       />
     );

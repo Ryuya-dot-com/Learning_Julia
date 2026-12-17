@@ -1,19 +1,24 @@
-import { useState, useEffect, useMemo, useRef, useId } from "react";
+import { lazy, Suspense, useState, useEffect, useMemo, useRef, useId } from "react";
 import { C, MONO } from "./theme.js";
+import { repairCode, repairScript } from "./repairs.js";
+import { formatHashRoute } from "./route.js";
 import { isCodey } from "./highlight.js";
 import { seededOrder } from "./shuffle.js";
 import { T, CodeBlock, TriDots, Btn, ResetButton, Feedback } from "./components.jsx";
+import ConsoleScreen from "./ConsoleScreen.jsx";
 import { SECTIONS } from "./data/sections.js";
 import { CHEATS, CHEAT_GROUPS } from "./data/cheats.js";
 import {
   LEARNING_PATHS,
   ROSETTA_GROUPS,
+  R_PACKAGES,
   ROSETTA_ITEMS,
   STARTER_RECIPES,
   WHY_JULIA_SCALES,
   WHY_JULIA_WORKLOADS,
   computeWhyJuliaSeries,
 } from "./data/toolkit.js";
+import { LESSON_CATALOG } from "./data/lessons/catalog.js";
 import { buildLessonItems } from "./data/lessons/registry.js";
 import { filterLessons, filterLessonsByPath, filterCheats, countCheatRows, filterRosetta } from "./search.js";
 
@@ -21,11 +26,10 @@ import { filterLessons, filterLessonsByPath, filterCheats, countCheatRows, filte
    練習問題コンポーネント
    ============================================================ */
 
-function ChoiceEx({ ex, seedKey, solved, onCorrect }) {
+function ChoiceEx({ ex, seedKey, solved, onAnswer }) {
   const [sel, setSel] = useState(solved ? ex.ans : null);
   const [status, setStatus] = useState(solved ? "correct" : "idle");
   const [showHint, setShowHint] = useState(false);
-  const [missed, setMissed] = useState(false); // 一度でも誤答したか(初見クリアの判定用)
   // シードに問題文だけを使うと、同一文面の問題どうしで正解が同じ位置に固定される(監査A3)。
   // レッスンidと問indexを混ぜて、問題ごとに独立した並びにする
   const order = useMemo(() => seededOrder(ex.opts.length, seedKey + ":" + ex.q), [ex, seedKey]);
@@ -35,9 +39,9 @@ function ChoiceEx({ ex, seedKey, solved, onCorrect }) {
     setSel(i);
     if (i === ex.ans) {
       setStatus("correct");
-      onCorrect(!missed);
+      onAnswer(true);
     } else {
-      setMissed(true);
+      onAnswer(false);
       setStatus("wrong");
     }
   };
@@ -93,25 +97,68 @@ function ChoiceEx({ ex, seedKey, solved, onCorrect }) {
   );
 }
 
-function FillEx({ ex, solved, onCorrect }) {
+function RepairExample({ ex, value, correct }) {
+  return (
+    <>
+      <p className="mt-2 text-sm leading-6" style={{ color: C.body, overflowWrap: "anywhere" }}>
+        入力欄の <code>{ex.initial}</code> を書き換えると、コードに反映されます。
+        答え合わせは登録した書き方と照合します。入力したコードは実行されません。
+      </p>
+      <CodeBlock code={repairCode(ex, value)} copyable={correct} />
+      <dl className="flex flex-wrap gap-2">
+        {[["修正前の出力", ex.before], ...(correct ? [["修正後の出力", ex.after]] : [])].map(([label, text]) => (
+          <div key={label} className="min-w-0 grow rounded-xl px-3 py-2" style={{ background: C.paper }}>
+            <dt className="text-xs font-bold" style={{ color: C.sub }}>{label}</dt>
+            <dd className="mt-1 whitespace-pre-wrap text-sm" style={{ fontFamily: MONO, overflowWrap: "anywhere" }}>{text}</dd>
+          </div>
+        ))}
+      </dl>
+    </>
+  );
+}
+
+function RepairPractice({ ex, filename }) {
+  return (
+    <details className="mt-3 text-sm leading-6" style={{ color: C.body, overflowWrap: "anywhere" }}>
+      <summary className="min-h-11 cursor-pointer py-3 font-bold" style={{ color: C.purpleDeep }}>
+        手元のJuliaで直す（.jl）
+      </summary>
+      <div className="flex flex-wrap gap-x-4 font-bold underline" style={{ color: C.purpleDeep }}>
+        <a className="inline-flex min-h-11 items-center" download={filename}
+          href={"data:text/plain;charset=utf-8," + encodeURIComponent(repairScript(ex))}>
+          ↓ 修正前のコードを保存
+        </a>
+        {ex.trials && <a className="inline-flex min-h-11 items-center" download
+          href={import.meta.env.BASE_URL + "data/rt_data.csv"}>↓ rt_data.csv を保存</a>}
+      </div>
+      <p>
+        {ex.trials && "CSVも同じフォルダに置きます。"}
+        保存先でJuliaを起動し、<code>julia&gt;</code> で <code>include("{filename}")</code> を実行します。
+        ファイルをエディタで直して保存し、もう一度実行して出力を比べてください。
+      </p>
+    </details>
+  );
+}
+
+function FillEx({ ex, solved, onAnswer, filename }) {
   const questionId = useId();
-  const [val, setVal] = useState(solved ? ex.show : "");
+  const [val, setVal] = useState(solved ? ex.show : ex.initial ?? "");
+  const repair = ex.initial !== undefined;
   const [status, setStatus] = useState(solved ? "correct" : "idle");
   const [showHint, setShowHint] = useState(false);
-  const [missed, setMissed] = useState(false);
 
   const check = () => {
     if (status === "correct") return;
     // NFKC正規化で全角英数・全角記号(＝ など)を半角に写像する。
     // 日本語IMEの学生が全角のまま入力しても正答を受理する(監査A1)
-    const v = val.normalize("NFKC").trim().toLowerCase();
+    const v = val.normalize("NFKC").trim();
     if (!v) return;
     if (ex.accept.includes(v)) {
       setStatus("correct");
       setVal(ex.show);
-      onCorrect(!missed);
+      onAnswer(true);
     } else {
-      setMissed(true);
+      onAnswer(false);
       setStatus("wrong");
     }
   };
@@ -121,7 +168,9 @@ function FillEx({ ex, solved, onCorrect }) {
       <p id={questionId} className="mb-1 text-base font-bold leading-relaxed" style={{ color: C.ink }}>
         <T>{ex.q}</T>
       </p>
-      {ex.code && <CodeBlock code={ex.code} />}
+      {repair ? (
+        <RepairExample ex={ex} value={val} correct={status === "correct"} />
+      ) : ex.code && <CodeBlock code={ex.code} />}
       <div className="mt-4 flex flex-col items-stretch gap-2 sm:flex-row">
         <input
           value={val}
@@ -160,18 +209,18 @@ function FillEx({ ex, solved, onCorrect }) {
         showHint={showHint}
         onHint={() => setShowHint(true)}
       />
+      {repair && <RepairPractice ex={ex} filename={filename} />}
     </div>
   );
 }
 
 // tf形式: 3つの記述それぞれに○×を付け、全問正解でクリア(ロードマップ仕様5節)。
 // 判定時は項目別の正誤と解説を必ず開示する。「初見で全問正解」は別フラグで記録する2層設計
-function TfEx({ ex, solved, onCorrect }) {
+function TfEx({ ex, solved, firstTry, onAnswer }) {
   const statementId = useId();
   const [marks, setMarks] = useState(() => (solved ? ex.items.map((it) => it.a) : ex.items.map(() => null)));
   const [checked, setChecked] = useState(solved);
   const [status, setStatus] = useState(solved ? "correct" : "idle");
-  const [missed, setMissed] = useState(false);
   const [showHint, setShowHint] = useState(false);
 
   const setMark = (i, v) => {
@@ -188,9 +237,9 @@ function TfEx({ ex, solved, onCorrect }) {
     setChecked(true);
     if (ex.items.every((it, i) => marks[i] === it.a)) {
       setStatus("correct");
-      onCorrect(!missed);
+      onAnswer(true);
     } else {
-      setMissed(true);
+      onAnswer(false);
       setStatus("wrong");
     }
   };
@@ -264,7 +313,7 @@ function TfEx({ ex, solved, onCorrect }) {
         {status === "correct" && (
           <div className="pop mt-4 rounded-xl p-4" style={{ background: C.greenSoft, border: "1px solid #BFE3B4" }}>
             <p className="text-sm font-bold" style={{ color: C.greenText }}>
-              全問正解です!{!missed && " 初見でパーフェクトでした。"}
+              全問正解です!{firstTry && " 初見でパーフェクトでした。"}
             </p>
           </div>
         )}
@@ -297,7 +346,39 @@ function TfEx({ ex, solved, onCorrect }) {
    レッスン画面
    ============================================================ */
 
-function PageBody({ page }) {
+const ArrayCopyDiagram = lazy(() => import("./ArrayCopyDiagram.jsx"));
+const GlmmPredictions = lazy(() => import("./GlmmPredictions.jsx"));
+const TypeBranches = lazy(() => import("./TypeBranches.jsx"));
+const DispatchDemo = lazy(() => import("./DispatchDemo.jsx"));
+const LoopTrace = lazy(() => import("./LoopTrace.jsx"));
+const EyeTime = lazy(() => import("./EyeTime.jsx"));
+const GammCurves = lazy(() => import("./GammCurves.jsx"));
+const InteractionReport = lazy(() => import("./InteractionReport.jsx"));
+
+function Readings({ readings }) {
+  return (
+    <aside aria-label="この問いを文献で深める" className="my-4 rounded-xl p-4 text-sm leading-6"
+      style={{ background: C.purpleSoft, color: C.body, overflowWrap: "anywhere" }}>
+      <p className="font-bold" style={{ color: C.purpleDeep }}>この問いを文献で深める</p>
+      {readings.map(({ author, title, url, guide, doi }) => (
+        <div className="mt-2" key={url}>
+          <p>{guide}</p>
+          <p className="mt-2 text-xs leading-5">{author}</p>
+          <a className="block py-1 font-bold underline" style={{ color: C.purpleDeep }}
+            href={url} target="_blank" rel="noreferrer">{title} ↗</a>
+          {doi && <a className="inline-block py-1 text-xs underline" href={"https://doi.org/" + doi}
+            target="_blank" rel="noreferrer">DOI　{doi}</a>}
+        </div>
+      ))}
+    </aside>
+  );
+}
+
+function PageBody({ page, compareR = false }) {
+  const image = page.fig && (
+    <img src={import.meta.env.BASE_URL + page.fig.src} alt={page.fig.alt} decoding="async"
+      className="mx-auto block h-auto w-full max-w-full rounded-lg bg-white" />
+  );
   return (
     <>
       {(page.b || []).map((s, i) => (
@@ -305,25 +386,6 @@ function PageBody({ page }) {
           <T>{s}</T>
         </p>
       ))}
-      {page.code && <CodeBlock code={page.code} output={page.out} error={page.err} lang={page.lang} />}
-      {page.fig && (
-        <figure
-          className="my-4 min-w-0 overflow-hidden rounded-xl p-3"
-          style={{ background: "#FAF8F4", border: "1px solid " + C.line }}
-        >
-          <img
-            src={import.meta.env.BASE_URL + page.fig.src}
-            alt={page.fig.alt}
-            decoding="async"
-            className="mx-auto block h-auto w-full max-w-full rounded-lg bg-white"
-          />
-          {page.fig.cap && (
-            <figcaption className="mt-2 text-xs leading-5" style={{ color: C.sub }}>
-              <T>{page.fig.cap}</T>
-            </figcaption>
-          )}
-        </figure>
-      )}
       {page.download && (
         <a
           href={import.meta.env.BASE_URL + page.download.path}
@@ -334,11 +396,102 @@ function PageBody({ page }) {
           ↓ {page.download.label}
         </a>
       )}
+      {page.code && <CodeBlock code={page.code} output={page.out} error={page.err} lang={page.lang} />}
+      {page.screen && <ConsoleScreen key={page.screen} name={(page.lang === "R" ? "r-" : "julia-") + page.screen} />}
+      {page.rNote && (
+        <details open={compareR} className="my-4 rounded-xl px-4 text-sm" style={{ background: C.purpleSoft }}>
+          <summary className="min-h-11 cursor-pointer py-3 font-bold" style={{ color: C.purpleDeep }}>
+            Rの書き方と比べる
+          </summary>
+          <p className="pb-4 leading-7" style={{ color: C.body, overflowWrap: "anywhere" }}>
+            <T>{page.rNote}</T>
+          </p>
+          {page.rCode && <CodeBlock lang="R" code={page.rCode} />}
+          {page.screen && page.rCode && (
+            <ConsoleScreen key={page.screen} name={"r-" + page.screen} />
+          )}
+        </details>
+      )}
+      {page.gamm && (
+        <Suspense fallback={<p role="status">試行ごとの予測を読み込んでいます…</p>}>
+          <GammCurves key={page.gamm} initial={page.gamm} />
+        </Suspense>
+      )}
+      {page.interaction && (
+        <Suspense fallback={<p role="status">比較を読み込んでいます…</p>}>
+          <InteractionReport view={page.interaction} />
+        </Suspense>
+      )}
+      {page.glmmPredictions && (
+        <Suspense fallback={<p role="status">予測図を読み込んでいます…</p>}>
+          <GlmmPredictions />
+        </Suspense>
+      )}
+      {page.typeBranches && (
+        <Suspense fallback={<p role="status">返り値の型の図を読み込んでいます…</p>}>
+          <TypeBranches />
+        </Suspense>
+      )}
+      {page.dispatchDemo && (
+        <Suspense fallback={<p role="status">メソッドの図を読み込んでいます…</p>}>
+          <DispatchDemo />
+        </Suspense>
+      )}
+      {page.loopTrace && (
+        <Suspense fallback={<p role="status">試行の図を読み込んでいます…</p>}>
+          <LoopTrace {...page.loopTrace} />
+        </Suspense>
+      )}
+      {page.arrayCopy && (
+        <Suspense fallback={<p role="status">配列の図を読み込んでいます…</p>}>
+          <ArrayCopyDiagram {...page.arrayCopy} />
+        </Suspense>
+      )}
+      {page.fig && (
+        <figure
+          className="my-4 min-w-0 overflow-hidden rounded-xl p-3"
+          style={{ background: "#FAF8F4", border: "1px solid " + C.line }}
+        >
+          {page.fig.timeline ? (
+            <Suspense fallback={image}>
+              <EyeTime key={page.fig.timeline} timeline={page.fig.timeline}>{image}</EyeTime>
+            </Suspense>
+          ) : image}
+          {page.fig.cap && (
+            <figcaption className="mt-2 text-xs leading-5" style={{ color: C.sub }}>
+              <T>{page.fig.cap}</T>
+            </figcaption>
+          )}
+        </figure>
+      )}
       {(page.a || []).map((s, i) => (
         <p key={i} className="mb-3 text-sm leading-7" style={{ color: C.body }}>
           <T>{s}</T>
         </p>
       ))}
+      {page.scripts && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {page.scripts.map(({ label, filename, code }) => (
+            <a key={filename} href={"data:text/plain;charset=utf-8," + encodeURIComponent(code)} download={filename}
+              className="inline-flex min-h-11 items-center rounded-xl px-4 py-2 text-sm font-bold"
+              style={{ background: C.purpleDeep, color: "#fff" }}>
+              ↓ {label}の実習ファイルを保存
+            </a>
+          ))}
+        </div>
+      )}
+      {page.readings && <Readings readings={page.readings} />}
+      {page.relatedLesson && (
+        <a className="inline-flex min-h-11 items-center text-sm font-bold underline" style={{ color: C.purpleDeep }}
+          href={"#lesson/" + page.relatedLesson}>
+          関連する補講へ　{LESSON_CATALOG.find((l) => l.id === page.relatedLesson)?.title} →
+        </a>
+      )}
+      {page.reportGuide && (
+        <a href="#study/report" className="my-2 inline-flex min-h-11 items-center text-sm font-bold underline" style={{ color: C.purpleDeep }}>
+          実習へ　JuliaとQuartoでHTMLレポートを作る →
+        </a>
+      )}
     </>
   );
 }
@@ -350,11 +503,12 @@ function clampStepIdx(step, length) {
 
 function LessonView({
   lesson,
+  activePath,
   step = 1,
   onStepChange,
   doneSet,
   firstSet,
-  onSolve,
+  onAnswer,
   onHome,
   onNextLesson,
   hasNext,
@@ -398,6 +552,10 @@ function LessonView({
   }, [idx]);
 
   const cur = items[idx];
+  const afterOptional = items[idx + 1]?.p?.optional
+    ? items.findIndex((item, i) => i > idx && !item.p?.optional)
+    : -1;
+  const pathIndex = Array.isArray(activePath.lessonIds) ? activePath.lessonIds.indexOf(lesson.id) : -1;
   const total = lesson.ex.length;
   const solvedCount = doneSet.size;
   const pct = Math.round((idx / (items.length - 1)) * 100);
@@ -406,6 +564,11 @@ function LessonView({
     <div>
       <div className="mb-5">
         <h1 className="sr-only" tabIndex={-1}>{lesson.title}</h1>
+        {pathIndex >= 0 && (
+          <p className="mb-1 text-xs font-bold" style={{ color: C.purpleDeep }}>
+            {activePath.label}　{pathIndex + 1} / {activePath.lessonIds.length} レッスン
+          </p>
+        )}
         <div className="mb-3 flex items-center justify-between">
           <button
             className="inline-flex min-h-11 items-center text-sm font-bold"
@@ -415,7 +578,7 @@ function LessonView({
             ← レッスン一覧
           </button>
           <span className="text-xs font-bold" style={{ color: C.sub, fontFamily: MONO }}>
-            {idx + 1} / {items.length}
+            {idx + 1} / {items.length} ページ
           </span>
         </div>
         <div className="h-1 w-full overflow-hidden rounded-full" style={{ background: C.track }}>
@@ -434,12 +597,12 @@ function LessonView({
         {cur.kind === "page" && (
           <div>
             <div className="mb-2 text-xs font-bold tracking-widest" style={{ color: C.purpleDeep, fontFamily: MONO }}>
-              {headLabel}
+              {pathIndex >= 0 ? lesson.title : headLabel}{cur.p.optional && "　発展（任意）"}
             </div>
             <h2 ref={headingRef} tabIndex={-1} className="mb-4 text-xl font-bold" style={{ color: C.ink }}>
               {cur.p.t}
             </h2>
-            <PageBody page={cur.p} />
+            <PageBody page={cur.p} compareR={activePath.compareR} />
           </div>
         )}
 
@@ -466,21 +629,23 @@ function LessonView({
                 ex={cur.e}
                 seedKey={lesson.id + ":" + cur.i}
                 solved={doneSet.has(cur.i)}
-                onCorrect={(first) => onSolve(cur.i, first)}
+                onAnswer={(correct) => onAnswer(cur.i, correct)}
               />
             ) : cur.e.k === "tf" ? (
               <TfEx
+                firstTry={firstSet.has(cur.i)}
                 key={lesson.id + "-" + cur.i}
                 ex={cur.e}
                 solved={doneSet.has(cur.i)}
-                onCorrect={(first) => onSolve(cur.i, first)}
+                onAnswer={(correct) => onAnswer(cur.i, correct)}
               />
             ) : (
               <FillEx
+                filename={`repair-${lesson.id}-${cur.i + 1}.jl`}
                 key={lesson.id + "-" + cur.i}
                 ex={cur.e}
                 solved={doneSet.has(cur.i)}
-                onCorrect={(first) => onSolve(cur.i, first)}
+                onAnswer={(correct) => onAnswer(cur.i, correct)}
               />
             )}
             {cur.reviewPage && (
@@ -504,12 +669,27 @@ function LessonView({
                   <TriDots filled={3} size={14} />
                 </div>
                 <h2 ref={headingRef} tabIndex={-1} className="mb-2 text-2xl font-bold" style={{ color: C.ink }}>
-                  {doneLabel}
+                  {pathIndex >= 0 ? (
+                    <>{lesson.title} <span className="whitespace-nowrap">修了!</span></>
+                  ) : doneLabel}
                 </h2>
                 <p className="mb-6 text-sm" style={{ color: C.sub }}>
                   練習問題 {total} 問、すべてクリアしました。
                   {firstSet && firstSet.size > 0 && ` うち ${firstSet.size} 問は一発クリアです!`}
                 </p>
+                <section
+                  className="mb-5 rounded-xl px-4 pt-4 text-left text-sm leading-7"
+                  style={{ background: "#FAF8F4", color: C.body, overflowWrap: "anywhere" }}
+                >
+                  <h3 className="mb-1 font-bold" style={{ color: C.ink }}>自分の言葉で振り返る（任意）</h3>
+                  <p><T>{lesson.reflection.question}</T></p>
+                  <details>
+                    <summary className="min-h-11 cursor-pointer py-2 font-bold" style={{ color: C.purpleDeep }}>
+                      考え方を見る
+                    </summary>
+                    <p className="pb-4"><T>{lesson.reflection.answer}</T></p>
+                  </details>
+                </section>
                 <div className="flex flex-col items-center gap-3">
                   {hasNext ? (
                     <Btn onClick={onNextLesson}>次のレッスンへすすむ</Btn>
@@ -557,6 +737,12 @@ function LessonView({
                   この単元の実践ツール・手元演習
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  {lesson.id === "groupby-join" && (
+                    <a href="#study/rt" className="inline-flex min-h-11 items-center rounded-xl bg-white px-3 py-2 text-xs font-bold underline"
+                      style={{ color: C.purpleDeep }}>
+                      反応時間の研究実習で結果を報告する →
+                    </a>
+                  )}
                   {onToolkit &&
                     relatedRecipes.map((r) => (
                       <button
@@ -610,6 +796,11 @@ function LessonView({
         <Btn kind="quiet" onClick={() => goStep(idx - 1)} disabled={idx === 0}>
           ← 前へ
         </Btn>
+        {items[afterOptional]?.kind === "ex" && (
+          <Btn kind="quiet" onClick={() => goStep(afterOptional)}>
+            発展をとばして練習問題へ
+          </Btn>
+        )}
         {cur.kind !== "done" && (
           <Btn onClick={() => goStep(idx + 1)}>
             {items[idx + 1] && items[idx + 1].kind === "done" ? "まとめへ" : "次へ →"}
@@ -624,15 +815,10 @@ function LessonView({
    ホーム画面
    ============================================================ */
 
-function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
+function Home({ lessons, studyStep, progress, activePath, setActivePath, onOpen, onCheat, onToolkit, onReset }) {
   const [query, setQuery] = useState("");
-  const [pathId, setPathId] = useState("all");
   const searchRef = useRef(null);
   const hasQuery = query.trim().length > 0;
-  const activePath = useMemo(
-    () => LEARNING_PATHS.find((p) => p.id === pathId) || LEARNING_PATHS[0],
-    [pathId]
-  );
   const pathLessons = useMemo(
     () => filterLessonsByPath(lessons, activePath, progress.done),
     [lessons, activePath, progress.done]
@@ -651,16 +837,32 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
     [hasQuery, query]
   );
 
-  const totalEx = lessons.reduce((s, l) => s + l.exCount, 0);
-  const doneEx = lessons.reduce((s, l) => s + (progress.done[l.id] || []).length, 0);
-  const doneLessons = lessons.filter((l) => (progress.done[l.id] || []).length === l.exCount).length;
+  const inCourse = Array.isArray(activePath.lessonIds);
+  const progressLessons = inCourse ? pathLessons : lessons;
+  const totalEx = progressLessons.reduce((s, l) => s + l.exCount, 0);
+  const doneEx = progressLessons.reduce((s, l) => s + (progress.done[l.id] || []).length, 0);
   const numberedLessons = lessons.filter((l) => l.num != null).length;
   const supplementalLessons = lessons.filter((l) => l.section === "extra").length;
   const bridgeLessons = lessons.filter((l) => l.section === "bridge").length;
   const intermediateLessons = lessons.filter((l) => l.section === "intermediate").length;
   const advancedCompLessons = lessons.filter((l) => l.section === "advanced-comp").length;
-  const allDone = doneLessons === lessons.length;
-  const firstIncomplete = lessons.find((l) => (progress.done[l.id] || []).length < l.exCount);
+  const allDone = doneEx === totalEx;
+  const rCourse = LEARNING_PATHS.find((path) => path.id === "r-first");
+  const nextPath = LEARNING_PATHS.find((path) => path.id === activePath.nextPath);
+  const courseHeading = useRef(null);
+  const focusCourse = useRef(false);
+  const openCourse = (path) => {
+    focusCourse.current = true;
+    setActivePath(path);
+  };
+  // コースへの案内から移動したときだけ説明の先頭へ。絞り込みボタンでは位置を保つ。
+  useEffect(() => {
+    if (!focusCourse.current || !courseHeading.current) return;
+    focusCourse.current = false;
+    courseHeading.current.focus({ preventScroll: true });
+    courseHeading.current.scrollIntoView({ block: "center" });
+  }, [activePath.id]);
+  const firstIncomplete = pathLessons.find((l) => (progress.done[l.id] || []).length < l.exCount);
   const pct = Math.round((doneEx / totalEx) * 100);
   const dotsFilled = allDone ? 3 : Math.floor((doneEx / totalEx) * 3);
 
@@ -700,18 +902,41 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
       <h1 tabIndex={-1} className="mb-1.5 text-3xl font-bold tracking-tight" style={{ color: C.ink }}>
         はじめてのJulia
       </h1>
-      <p className="mb-6 text-sm leading-6" style={{ color: C.sub }}>
-        ゼロから学ぶ、研究のためのプログラミング。番号付き全{numberedLessons}レッスン
-        {supplementalLessons > 0 && `＋補講${supplementalLessons}本`}
-        {bridgeLessons > 0 && `＋R・Stan・Python連携${bridgeLessons}本`}
-        {intermediateLessons > 0 && `＋中級編${intermediateLessons}本`}
-        {advancedCompLessons > 0 && `＋上級編${advancedCompLessons}本`}で、データ解析の入り口から高速計算・動的モデル・MCMCまで案内します。
+      <p className="mb-2 text-sm leading-6" style={{ color: C.body }}>
+        画面のコードを読んで結果を予想し、練習問題で確かめましょう。読むだけならインストールは不要です。自分のPCで試す手順は「Juliaを手元に入れる」で学べます。
       </p>
+      {activePath.id === "all" && (
+        <button
+          className="mb-3 min-h-11 text-left text-sm font-bold underline"
+          style={{ color: C.purpleDeep }}
+          onClick={() => openCourse(rCourse)}
+        >
+          Rを使ったことがある方へ　集計までの{rCourse.lessonIds.length}レッスン →
+        </button>
+      )}
+      {inCourse && (
+        <div className="mb-3 rounded-xl p-3 text-sm leading-6" style={{ background: C.purpleSoft, color: C.purpleDeep }}>
+          <h2 ref={courseHeading} tabIndex={-1} className="font-bold">{activePath.label}</h2>
+          <p>{activePath.desc}</p>
+          <button className="min-h-11 text-xs font-bold underline" onClick={() => setActivePath(LEARNING_PATHS[0])}>
+            コース選択を解除
+          </button>
+        </div>
+      )}
+      {!inCourse && (
+        <p className="mb-4 text-xs leading-6" style={{ color: C.sub }}>
+          番号付き全{numberedLessons}レッスン
+          {supplementalLessons > 0 && `＋補講${supplementalLessons}本`}
+          {bridgeLessons > 0 && `＋R・Stan・Python連携${bridgeLessons}本`}
+          {intermediateLessons > 0 && `＋中級編${intermediateLessons}本`}
+          {advancedCompLessons > 0 && `＋上級編${advancedCompLessons}本`}。
+        </p>
+      )}
 
       <div className="mb-6 rounded-2xl bg-white p-5" style={{ border: "1px solid " + C.line }}>
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
           <span className="text-sm font-bold" style={{ color: C.ink }}>
-            学習の進みぐあい
+            {inCourse ? "コースの進みぐあい" : "学習の進みぐあい"}
           </span>
           <span className="text-xs font-bold" style={{ color: C.sub, fontFamily: MONO }}>
             {doneEx} / {totalEx} 問
@@ -725,11 +950,11 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
           <span className="text-xs" style={{ color: C.faint }}>
-            3つの点がすべて灯ったら修了です
+            再読み込みで進みぐあいがリセットされます
           </span>
           {firstIncomplete && (
             <Btn onClick={() => onOpen(firstIncomplete.id)} className="px-4 py-2">
-              {doneEx === 0 ? "レッスン1をはじめる" : "つづきから"}
+              {doneEx > 0 ? "つづきから" : activePath.id === "all" ? "レッスン1をはじめる" : "コースをはじめる"}
             </Btn>
           )}
         </div>
@@ -744,11 +969,41 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
             <TriDots filled={3} size={14} />
           </div>
           <p className="text-base font-bold" style={{ color: C.purpleDeep }}>
-            全レッスン修了、おめでとうございます!
+            {inCourse ? `「${activePath.label}」を修了しました！` : "全レッスン修了、おめでとうございます!"}
           </p>
           <p className="mt-1 text-xs leading-5" style={{ color: "#5A3B6E" }}>
-            次はチートシートを片手に、実際のJulia(julialang.org)で手を動かしてみましょう。
+            {activePath.id === "r-first"
+              ? "条件別の平均を求め、参加者情報を結合しました。続きでは、1人1行の表を作り、データを図にしてから統計解析へ進みます。"
+              : activePath.id === "r-stats"
+                ? "回帰式から平均の差を読めるようになりました。続きでは、同じ人が何度も答えたデータを扱います。"
+                : "次はチートシートを片手に、手元のJuliaで試してみましょう。"}
           </p>
+          {nextPath && (
+            <button
+              className="mt-2 min-h-11 text-sm font-bold underline"
+              style={{ color: C.purpleDeep }}
+              onClick={() => openCourse(nextPath)}
+            >
+              次のコースへ　{nextPath.label}
+            </button>
+          )}
+        </div>
+      )}
+
+      {(activePath.id === "all" || activePath.compareR || studyStep > 0) && (
+        <div className="mb-6 grid gap-3 text-sm leading-6 sm:grid-cols-2">
+          <a href="#study/rt" className="rounded-2xl border bg-white p-4" style={{ borderColor: C.line, color: C.body }}>
+            <span className="mb-1 block font-bold" style={{ color: C.purpleDeep }}>
+              反応時間の研究実習　{studyStep > 0 ? "続きから" : "全5ステップ"} →
+            </span>
+            文字とインクの色が違うと、反応は遅くなる？　ブラウザで3人のデータを集計し、報告を書きます。
+          </a>
+          <a href="#study/report" className="rounded-2xl border bg-white p-4" style={{ borderColor: C.line, color: C.body }}>
+            <span className="mb-1 block font-bold" style={{ color: C.purpleDeep }}>
+              JuliaとQuartoでHTMLレポートを作る →
+            </span>
+            完成例を読み、手元でパッケージを準備します。集計条件を変えて本文・表・図を一緒に更新しましょう。
+          </a>
         </div>
       )}
 
@@ -772,6 +1027,13 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
             className="min-h-11 w-full min-w-0 rounded-xl px-3 py-2 text-sm sm:w-auto sm:flex-1"
             style={{ background: C.paper, border: "1.5px solid " + C.line, color: C.ink }}
           />
+          {!hasQuery && (
+            <button type="button" onClick={() => { setQuery("コード修正"); searchRef.current?.focus(); }}
+              className="inline-flex min-h-11 items-center rounded-xl px-3 text-xs font-bold"
+              style={{ background: C.purpleSoft, color: C.purpleDeep }}>
+              コード修正の問題を探す
+            </button>
+          )}
           {hasQuery && (
             <button
               type="button"
@@ -846,7 +1108,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
                 key={p.id}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setPathId(p.id)}
+                onClick={() => setActivePath(p)}
                 className="inline-flex min-h-11 min-w-0 items-center rounded-xl px-3 py-1.5 text-left text-xs font-bold"
                 style={
                   active
@@ -875,8 +1137,8 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
             style={{ background: C.purpleSoft, color: C.purpleDeep }}
           >
             <span className="min-w-0 flex-1" style={{ overflowWrap: "anywhere" }}>
-              <strong className="font-bold">{activePath.label}:</strong> {activePath.desc}
-              {Array.isArray(activePath.lessonIds) && (
+              <strong className="font-bold">{activePath.label}</strong> {activePath.id === "incomplete" && activePath.desc}
+              {inCourse && (
                 <span className="ml-1 font-bold" style={{ fontFamily: MONO }}>
                   （{pathLessons.filter((l) => (progress.done[l.id] || []).length === l.exCount).length} /{" "}
                   {pathLessons.length} 修了）
@@ -884,13 +1146,10 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
               )}
             </span>
             <div className="flex flex-wrap items-center gap-2">
-              {pathLessons.find((l) => (progress.done[l.id] || []).length < l.exCount) && (
+              {firstIncomplete && (
                 <button
                   type="button"
-                  onClick={() => {
-                    const nextInPath = pathLessons.find((l) => (progress.done[l.id] || []).length < l.exCount);
-                    if (nextInPath) onOpen(nextInPath.id);
-                  }}
+                  onClick={() => onOpen(firstIncomplete.id)}
                   className="inline-flex min-h-11 items-center rounded-xl px-3 py-1.5 text-xs font-bold"
                   style={{ background: C.purpleDeep, color: "#FFFFFF", overflowWrap: "anywhere" }}
                 >
@@ -899,7 +1158,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
               )}
               <button
                 type="button"
-                onClick={() => setPathId("all")}
+                onClick={() => setActivePath(LEARNING_PATHS[0])}
                 className="inline-flex min-h-11 items-center rounded-xl px-3 py-1.5 text-xs font-bold underline"
                 style={{ color: C.purpleDeep }}
               >
@@ -954,7 +1213,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
               type="button"
               onClick={() => {
                 setQuery("");
-                setPathId("all");
+                setActivePath(LEARNING_PATHS[0]);
                 searchRef.current?.focus();
               }}
               className="inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-bold"
@@ -1002,6 +1261,24 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
                   const all = got === l.exCount;
                   // 番号なしトラックは mark+セクション内連番(例: R1, 補1)を表示する(仕様4.4b)
                   const badge = l.num != null ? String(l.num).padStart(2, "0") : (sec.mark || "") + l.numInSection;
+                  if (query.includes("コード修正") && l.repairSteps) {
+                    return (
+                      <div key={l.id} className="flex flex-wrap items-center gap-x-4 rounded-2xl bg-white px-4 py-2"
+                        style={{ border: "1px solid " + C.line }}>
+                        <button type="button" onClick={() => onOpen(l.id)}
+                          className="min-h-11 grow text-left text-sm font-bold" style={{ color: C.ink }}>
+                          {l.title}
+                        </button>
+                        {l.repairSteps.map((step, i) => (
+                          <a key={step} href={formatHashRoute({ name: "lesson", id: l.id, step })}
+                            aria-label={`${l.title}のコード修正 ${i + 1}`}
+                            className="inline-flex min-h-11 items-center text-sm font-bold underline" style={{ color: C.purpleDeep }}>
+                            コード修正{l.repairSteps.length > 1 ? " " + (i + 1) : ""}へ →
+                          </a>
+                        ))}
+                      </div>
+                    );
+                  }
                   return (
                     <button
                       key={l.id}
@@ -1045,7 +1322,7 @@ function Home({ lessons, progress, onOpen, onCheat, onToolkit, onReset }) {
 
       <div className="mt-8 flex flex-col items-center gap-2 pb-6 text-center">
         <p className="text-xs" style={{ color: C.faint }}>
-          進みぐあいは、このページを開いているあいだだけ記録されます
+          ページを再読み込みすると、進みぐあいはリセットされます。
         </p>
         <a
           className="inline-flex min-h-11 items-center text-xs font-bold underline"
@@ -1390,7 +1667,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
           対話プロット：処理の種類と反復回数で変わる「所要時間」と「メモリ割当」
         </h2>
         <p className="mb-3 text-xs leading-6" style={{ color: C.sub }}>
-          タスクと規模・試行錯誤の回数を選んでみてください。Juliaが圧倒的に速い場面だけでなく、既存C/BLAS呼び出しで同等になる場面や、毎回プロセスを再起動すると初回コンパイル（TTFX）で逆転する理由まで正直に再現します。
+          ここで示す秒数とメモリ割当量は、説明用に仮定した値です。実際の性能はコードや計算環境で変わります。規模や反復回数を変えて、初回のコンパイル時間が合計にどれだけ響くか試してみましょう。
         </p>
 
         <div className="mb-4 flex flex-col gap-2" role="group" aria-label="計算タスクの種類">
@@ -1458,7 +1735,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
           <svg
             viewBox="0 0 680 285"
             role="img"
-            aria-label={`${sim.workload.shortLabel}における試行回数1から${sim.runs}回までの累積待ち時間比較プロット`}
+            aria-label={`${sim.workload.shortLabel}における試行回数1から${sim.runs}回までの累積待ち時間比較プロット（仮定値）`}
             className="mx-auto block h-auto w-full max-w-full rounded-lg bg-white"
           >
             <rect width="680" height="285" rx="8" fill="#FFFFFF" />
@@ -1500,7 +1777,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
             })}
             <rect x={x0} y={y0} width={pw} height={ph} fill="none" stroke="#8A8296" strokeWidth="1.2" />
             <text x={x0 + pw / 2} y={19} textAnchor="middle" fill={C.ink} fontSize="13" fontWeight="700">
-              {sim.workload.shortLabel}（規模: {sim.scale.label}）— 累積待ち時間の推移
+              {sim.workload.shortLabel}（規模: {sim.scale.label}）— 累積待ち時間の例（仮定値）
             </text>
             <text x={x0 + pw / 2} y={y0 + ph + 40} textAnchor="middle" fill={C.ink} fontSize="12" fontWeight="600">
               試行錯誤・再実行した回数 K
@@ -1576,7 +1853,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
           }}
         >
           <p className="font-bold" style={{ color: sim.workload.verdictKind === "parity" ? C.purpleDeep : C.greenText }}>
-            {sim.runs}回試行した合計: Julia+Revise {sim.finalReviseSec}秒（2回目以降は1回 {sim.jlWarmSingleSec}秒） / 比較対象 {sim.finalDynamicSec}秒（1回 {sim.dynSingleSec}秒）
+            {sim.runs}回試行した場合の試算　 Julia+Revise {sim.finalReviseSec}秒（2回目以降は1回 {sim.jlWarmSingleSec}秒） / 比較対象 {sim.finalDynamicSec}秒（1回 {sim.dynSingleSec}秒）
           </p>
           <p className="mt-1">
             <T>{sim.workload.summary}</T>
@@ -1585,7 +1862,7 @@ function WhyJuliaInteractivePanel({ onOpen }) {
 
         <div className="mt-4 rounded-xl p-3.5" style={{ background: "#F8F6F1", border: "1px solid " + C.line }}>
           <div className="mb-2 text-xs font-bold" style={{ color: C.ink }}>
-            1回の実行で発生する一時ヒープメモリ割当（規模: {sim.scale.elements.toLocaleString()} 要素・ステップ）
+            1回の実行で仮定した一時メモリ割当（規模: {sim.scale.elements.toLocaleString()} 要素・ステップ）
           </div>
           <div className="flex flex-col gap-2 text-xs">
             <div>
@@ -1615,36 +1892,60 @@ function WhyJuliaInteractivePanel({ onOpen }) {
         style={{ border: "1px solid " + C.line }}
       >
         <h2 className="mb-2 text-base font-bold" style={{ color: C.ink }}>
-          実測プロットと再現コードでさらに深く確かめる（全4レッスン）
+          自分の環境で確かめる（全8レッスン）
         </h2>
         <p className="mb-3 text-xs leading-6" style={{ color: C.sub }}>
-          上の構造モデルだけでなく、純Juliaで実際に計測・生成した決定論的SVGプロット（二言語問題・ドット融合の厳密バイト数・自動微分 `Dual` 数が有限差分のV字曲線を突破する瞬間・無改造RK4ソルバを貫通する誤差伝播）を各レッスンに収録しています。
+          まずは同じ平均を2回計算して、初回の待ち時間を確かめましょう。さらに詳しく調べるときは、メモリの使用量や繰り返し計測の結果も比べてみてください。
         </p>
         <div className="flex flex-col gap-2.5">
           {[
             {
+              id: "jit-first-run",
+              badge: "補13",
+              title: "Juliaはなぜ速い？ 初回に時間がかかる理由",
+              desc: "JuliaとRの実行画面で、平均の値と計算にかかった時間を読み分ける",
+            },
+            {
+              id: "loops-broadcast",
+              badge: "補15",
+              title: "Juliaではなぜforループを使っていいの？",
+              desc: "試行ごとの単位換算と、順序が大切な連続回数の計算を比べる",
+            },
+            {
+              id: "multiple-dispatch",
+              badge: "補16",
+              title: "同じ関数で処理が変わる？ 多重ディスパッチ入門",
+              desc: "反応時間と基準を数や配列に切り替えて、引き算に使うメソッドを確かめる",
+            },
+            {
+              id: "type-stability",
+              badge: "補17",
+              title: "0と0.0で何が変わる？ 型安定性とJIT",
+              desc: "条件分岐で返すゼロを切り替え、Juliaがどこまで型を予想できるかを調べる",
+            },
+            {
               id: "why-julia-visualized",
               badge: "補11",
               title: "プロットで見るJuliaの強みと適材適所",
-              desc: "逐次ループ割当0B・@.ドット融合・自動微分のV字曲線突破・R/Pythonとの賢い分業ライン",
+              desc: "配列の計算で使うメモリや微分の誤差を調べ、RやPythonとの使い分けを考える",
             },
             {
               id: "julian-design-patterns",
               badge: "補12",
               title: "Juliaらしい設計技法：多重ディスパッチ・ゼロコスト構造体・マクロ",
-              desc: "無改造RK4ソルバを貫通する誤差伝播Uncertain・isbits連続メモリ配列・構文木ExprマクロとHoly Traits",
+              desc: "入力の型に応じて計算方法を選ぶ仕組みや、型とメモリ使用量の関係を学ぶ",
             },
             {
               id: "julia-introduction",
               badge: "01",
               title: "Juliaってなに?",
-              desc: "はじめての方向け：二言語問題の解消とJuliaが得意な計算領域の2パネル図解",
+              desc: "Juliaが得意な計算を知り、対話画面で最初の1行を試す",
             },
             {
               id: "daily-workflow-tools",
               badge: "補10",
               title: "研究を加速するJulia実用ツールと開発習慣",
-              desc: "Revise.jlによる再起動ゼロ開発・@testset自動検算・@btime計測・論文表自動出力",
+              desc: "同じ対話画面で関数を直し、計算の検算や時間の計測を繰り返す",
             },
           ].map((card) => (
             <button
@@ -1689,6 +1990,24 @@ function normalizeToolkitTab(t) {
   return "rosetta";
 }
 
+function RecipeFigure({ recipe }) {
+  const { stem, alt, caption, edit } = recipe.figure;
+  const png = import.meta.env.BASE_URL + "figures/recipes/" + stem + ".png";
+  return (
+    <figure className="mb-4 text-sm leading-6" style={{ color: C.body }}>
+      <a href={png} target="_blank" rel="noreferrer" aria-label="完成図を新しいタブで拡大する">
+        <img src={png} className="mx-auto max-h-[27rem] w-full object-contain" alt={alt} />
+      </a>
+      <figcaption className="mt-2">
+        <p>{caption}</p>
+        <p className="mt-2 rounded-xl p-3" style={{ background: C.purpleSoft, overflowWrap: "anywhere" }}>
+          <T>{edit}</T>
+        </p>
+      </figcaption>
+    </figure>
+  );
+}
+
 function ToolkitView({
   onHome,
   onOpen,
@@ -1701,9 +2020,8 @@ function ToolkitView({
   const [tab, setTab] = useState(() => normalizeToolkitTab(initialTab));
   const [group, setGroup] = useState("すべて");
   const [query, setQuery] = useState(initialQuery);
-  const [selectedRecipeId, setSelectedRecipeId] = useState(
-    () => STARTER_RECIPES.find((r) => r.id === initialRecipeId)?.id || STARTER_RECIPES[0].id
-  );
+  const [rPackage, setRPackage] = useState("");
+  const recipeRef = useRef(null);
   const searchRef = useRef(null);
 
   useEffect(() => {
@@ -1715,21 +2033,27 @@ function ToolkitView({
   }, [initialQuery]);
 
   useEffect(() => {
-    if (initialRecipeId && STARTER_RECIPES.some((r) => r.id === initialRecipeId)) {
-      setSelectedRecipeId(initialRecipeId);
-    }
-  }, [initialRecipeId]);
+    if (tab !== "recipes" || !initialRecipeId) return;
+    const frame = requestAnimationFrame(() => {
+      recipeRef.current?.focus({ preventScroll: true });
+      recipeRef.current?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [tab, initialRecipeId]);
 
-  const switchTab = (nextTab) => {
+  const switchTab = (nextTab, recipeId) => {
     setTab(nextTab);
-    if (onTabChange) onTabChange(nextTab);
+    onTabChange?.(nextTab, recipeId);
   };
 
   const hasQuery = query.trim().length > 0;
-  const visibleRosetta = useMemo(() => filterRosetta(ROSETTA_ITEMS, group, query), [group, query]);
+  const visibleRosetta = useMemo(
+    () => filterRosetta(ROSETTA_ITEMS, group, query, rPackage),
+    [group, query, rPackage]
+  );
   const activeRecipe = useMemo(
-    () => STARTER_RECIPES.find((r) => r.id === selectedRecipeId) || STARTER_RECIPES[0],
-    [selectedRecipeId]
+    () => STARTER_RECIPES.find((r) => r.id === initialRecipeId) || STARTER_RECIPES[0],
+    [initialRecipeId]
   );
 
   return (
@@ -1761,7 +2085,7 @@ function ToolkitView({
         Julia 逆引き・スターターレシピ
       </h1>
       <p className="mb-4 text-sm leading-6" style={{ color: C.sub }}>
-        R・Python経験者が迷いやすい構文の対訳辞典と、手元の研究へそのままコピー＆保存して使える目的別スタータースクリプト集です。
+        RやPythonの関数名を検索すると、Juliaでの書き方を確認できます。まずは mean や group_by を試してみましょう。レシピには実行前に用意するファイルやパッケージも示しています。
       </p>
 
       <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="ツール切り替え">
@@ -1795,6 +2119,14 @@ function ToolkitView({
       ) : tab === "rosetta" ? (
         <div>
           <div role="search" aria-label="逆引き対訳検索" className="mb-3">
+            <label className="mb-3 flex flex-wrap items-center gap-2 text-sm font-bold" style={{ color: C.ink }}>
+              Rのパッケージで絞り込む
+              <select className="min-h-11 min-w-0 max-w-full rounded-xl border bg-white px-3" style={{ borderColor: C.edge }}
+                value={rPackage} onChange={(event) => setRPackage(event.target.value)}>
+                <option value="">すべての対訳</option>
+                {R_PACKAGES.map((pkg) => <option value={pkg} key={pkg}>{pkg}</option>)}
+              </select>
+            </label>
             <label htmlFor="toolkit-search" className="mb-1.5 block text-xs font-bold" style={{ color: C.ink }}>
               R・Python・Juliaの関数名ややりたいことで探す
             </label>
@@ -1805,7 +2137,7 @@ function ToolkitView({
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="例: pivot_longer, np.where, lmer, ggplot, solve_ivp…"
+                placeholder="例　mutate、pivot_wider、plot_model、np.where"
                 className="min-h-11 w-full min-w-0 rounded-xl bg-white px-3 py-2 text-sm sm:w-auto sm:flex-1"
                 style={{ border: "1.5px solid " + C.line, color: C.ink }}
               />
@@ -1850,6 +2182,24 @@ function ToolkitView({
             })}
           </div>
 
+          <details className="mb-4 rounded-xl px-3 text-sm leading-6" style={{ background: C.purpleSoft, color: C.body }}>
+            <summary className="cursor-pointer py-3 font-bold" style={{ color: C.purpleDeep }}>
+              例の読み方と実行準備（df・model・pkg&gt;）
+            </summary>
+            <div className="space-y-2 pb-3">
+              <p>
+                各例は独立しています。<code>df</code> はデータの表、<code>model</code> は推定済みのモデルです。
+                例の中で作っていない場合は「使う前に」を読み、手元の表やモデルに合わせて名前と列を確認します。
+              </p>
+              <p>
+                Juliaで <code>pkg&gt; add CSV DataFrames</code> と書いてあれば、<code>julia&gt;</code> で
+                <code>]</code> を押し、<code>add CSV DataFrames</code> と入力して実行します。
+                入力欄が空のときにBackspaceで戻り、<code>using CSV, DataFrames</code> で読み込みます。
+              </p>
+              <p>Pythonの <code>pd</code> と <code>np</code> は、<code>import pandas as pd</code> と <code>import numpy as np</code> で使える略称です。</p>
+            </div>
+          </details>
+
           {visibleRosetta.length === 0 ? (
             <div
               className="rounded-2xl bg-white p-5 text-sm leading-6"
@@ -1862,13 +2212,14 @@ function ToolkitView({
                 type="button"
                 onClick={() => {
                   setGroup("すべて");
+                  setRPackage("");
                   setQuery("");
                   searchRef.current?.focus();
                 }}
                 className="mt-3 inline-flex min-h-11 items-center rounded-xl px-3.5 py-2 text-xs font-bold"
                 style={{ background: C.purpleSoft, color: C.purpleDeep }}
               >
-                分野と検索をリセット
+                絞り込みと検索をリセット
               </button>
             </div>
           ) : (
@@ -1891,16 +2242,23 @@ function ToolkitView({
                     </h2>
                   </div>
 
+                  {item.download && (
+                    <a href={import.meta.env.BASE_URL + item.download.path} download
+                      className="inline-flex min-h-11 items-center text-sm font-bold underline"
+                      style={{ color: C.purpleDeep, overflowWrap: "anywhere" }}>
+                      ↓ {item.download.label}
+                    </a>
+                  )}
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     <div
                       className="min-w-0 rounded-xl p-2.5"
                       style={{ background: "#F8F6F1", border: "1px solid " + C.line }}
                     >
                       <div className="mb-1 text-xs font-bold" style={{ color: C.sub }}>
-                        R (tidyverse / base)
+                        R{item.rPackages?.length ? "　" + item.rPackages.filter((p) => p !== "tidyverse").join(" / ") : ""}
                       </div>
                       <code
-                        className="block text-xs leading-5"
+                        className="block whitespace-pre-wrap text-xs leading-5"
                         style={{ color: C.ink, fontFamily: MONO, overflowWrap: "anywhere" }}
                       >
                         {item.rCode}
@@ -1911,10 +2269,10 @@ function ToolkitView({
                       style={{ background: "#F8F6F1", border: "1px solid " + C.line }}
                     >
                       <div className="mb-1 text-xs font-bold" style={{ color: C.sub }}>
-                        Python (NumPy / pandas / scipy)
+                        Python
                       </div>
                       <code
-                        className="block text-xs leading-5"
+                        className="block whitespace-pre-wrap text-xs leading-5"
                         style={{ color: C.ink, fontFamily: MONO, overflowWrap: "anywhere" }}
                       >
                         {item.pyCode}
@@ -1928,11 +2286,18 @@ function ToolkitView({
                     className="rounded-xl p-3 text-xs leading-6"
                     style={{ background: "#FFF8EC", border: "1px solid #EFE0BE", color: "#6E4D12" }}
                   >
-                    <span className="font-bold">落とし穴・違い: </span>
+                    <span className="font-bold">使う前に　</span>
                     <T>{item.pitfall}</T>
                   </div>
 
-                  <div className="mt-2 flex flex-wrap items-center justify-end">
+                  <div className="mt-2 flex flex-wrap items-center justify-end gap-x-4">
+                    {item.recipeId && (
+                      <button type="button" onClick={() => switchTab("recipes", item.recipeId)}
+                        className="inline-flex min-h-11 items-center text-left text-xs font-bold underline"
+                        style={{ color: C.purpleDeep }}>
+                        → 完成図と作図レシピを開く
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => onOpen(item.lessonId)}
@@ -1949,31 +2314,37 @@ function ToolkitView({
         </div>
       ) : (
         <div>
-          <p className="mb-3 text-xs leading-5" style={{ color: C.sub }}>
-            やりたい分析を選ぶと、必要なパッケージ追加コマンド・そのまま動く <code>.jl</code> 雛形・実行前チェックリストが表示されます。コード右上の「コピー」でプロンプトを除いてそのまま貼り付けられます。
+          <p className="mb-3 text-sm leading-6" style={{ color: C.sub }}>
+            目的や完成図から例を選び、コードをコピーするか、Juliaで実行できるファイルを保存できます。
           </p>
-          <div className="mb-5 grid gap-2 sm:grid-cols-2" role="group" aria-label="スターターレシピ選択">
-            {STARTER_RECIPES.map((r) => {
-              const active = r.id === activeRecipe.id;
-              return (
-                <button
-                  key={r.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => setSelectedRecipeId(r.id)}
-                  className="flex min-h-11 min-w-0 items-center rounded-xl px-3.5 py-2.5 text-left text-xs font-bold"
-                  style={
-                    active
-                      ? { background: C.purpleDeep, color: "#FFFFFF", border: "1.5px solid " + C.purpleDeep }
-                      : { background: "#FFFFFF", color: C.ink, border: "1.5px solid " + C.line }
-                  }
-                >
-                  <span className="min-w-0" style={{ overflowWrap: "anywhere" }}>
-                    {r.title}
-                  </span>
+          <div role="group" aria-label="スターターレシピ選択">
+            <h2 className="mb-2 text-sm font-bold">作図レシピを完成図から選ぶ</h2>
+            <div className="mb-4 grid grid-cols-2 gap-2 md:grid-cols-3">
+              {STARTER_RECIPES.filter((r) => r.figure).map((r) => (
+                <button key={r.id} type="button" aria-pressed={r.id === activeRecipe.id}
+                  className="flex min-w-0 flex-col gap-2 rounded-xl p-2 text-left text-xs font-bold"
+                  onClick={() => switchTab("recipes", r.id)}
+                  style={{ background: "#fff", color: C.ink, overflowWrap: "anywhere",
+                    border: "2px solid " + (r.id === activeRecipe.id ? C.purpleDeep : C.line) }}>
+                  <img alt="" className="aspect-[2/1] w-full object-contain"
+                    src={import.meta.env.BASE_URL + "figures/recipes/" + r.figure.stem + ".png"} />
+                  <span>{r.title}</span>
                 </button>
-              );
-            })}
+              ))}
+            </div>
+            <h2 className="mb-2 text-sm font-bold">分析・開発のレシピ</h2>
+            <div className="mb-5 grid gap-2 sm:grid-cols-2">
+              {STARTER_RECIPES.filter((r) => !r.figure).map((r) => (
+                <button key={r.id} type="button" aria-pressed={r.id === activeRecipe.id}
+                  onClick={() => switchTab("recipes", r.id)}
+                  className="min-h-11 min-w-0 rounded-xl px-3 py-2 text-left text-xs font-bold"
+                  style={{ overflowWrap: "anywhere", border: "1px solid " + C.line,
+                    background: r.id === activeRecipe.id ? C.purpleDeep : "#fff",
+                    color: r.id === activeRecipe.id ? "#fff" : C.ink }}>
+                  {r.title}
+                </button>
+              ))}
+            </div>
           </div>
 
           <article
@@ -1981,14 +2352,22 @@ function ToolkitView({
             className="min-w-0 rounded-2xl bg-white p-4 sm:p-6"
             style={{ border: "1px solid " + C.line }}
           >
-            <h2 className="mb-1 text-lg font-bold" style={{ color: C.ink, overflowWrap: "anywhere" }}>
+            <h2 ref={recipeRef} tabIndex={-1} className="mb-1 scroll-mt-5 text-lg font-bold"
+              style={{ color: C.ink, overflowWrap: "anywhere" }}>
               {activeRecipe.title}
             </h2>
             <p className="mb-4 text-xs leading-5" style={{ color: C.sub }}>
               {activeRecipe.subtitle}
             </p>
 
+            {activeRecipe.figure && <RecipeFigure recipe={activeRecipe} />}
             <div className="mb-4 flex flex-wrap items-center gap-2.5">
+              {activeRecipe.figure?.trials && (
+                <a href={import.meta.env.BASE_URL + "data/rt_data.csv"} download
+                  className="inline-flex min-h-11 items-center text-sm font-bold underline" style={{ color: C.purpleDeep }}>
+                  ↓ 練習用CSVを保存（rt_data.csv）
+                </a>
+              )}
               <a
                 download={activeRecipe.filename}
                 href={"data:text/plain;charset=utf-8," + encodeURIComponent(activeRecipe.code + "\n")}
@@ -2010,7 +2389,21 @@ function ToolkitView({
             <div className="mb-1 text-xs font-bold" style={{ color: C.ink }}>
               1. パッケージ・実行準備（専用プロジェクト環境で実行）
             </div>
-            <CodeBlock code={activeRecipe.pkgCmd} />
+            {activeRecipe.figure ? (
+              <>
+                <p className="text-sm leading-6" style={{ color: C.body }}>
+                  新しいフォルダにファイルを保存し、同じ場所でJuliaを起動します。初回は <code>julia&gt;</code> で次の3行を実行します。
+                  次回は最初の2行で同じ環境に戻れます。
+                </p>
+                <CodeBlock code={`import Pkg\nPkg.activate(".")\nPkg.add(${JSON.stringify(activeRecipe.pkgCmd.slice("pkg> add ".length).split(" "))})`} />
+                <p className="text-sm leading-6" style={{ color: C.body, overflowWrap: "anywhere" }}>
+                  続けて次の行を実行すると、作業フォルダに
+                  {activeRecipe.figure.stem} のPDFとPNG{activeRecipe.figure.stem !== "fig1_publication" && "、集計値のCSV"}ができます。
+                  同名のファイルは上書きされます。
+                </p>
+                <CodeBlock code={`include("${activeRecipe.filename}")`} />
+              </>
+            ) : <CodeBlock code={activeRecipe.pkgCmd} />}
 
             <div className="mb-1 mt-4 text-xs font-bold" style={{ color: C.ink }}>
               2. スタータースクリプト（{activeRecipe.filename}）

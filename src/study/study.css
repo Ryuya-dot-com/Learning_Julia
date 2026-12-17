@@ -1,0 +1,89 @@
+.rt-study {
+  line-height: 1.8;
+  color: #4a4454;
+}
+
+.rt-study :is(h1, h2, h3, legend) {
+  color: #2a2733;
+}
+
+.rt-study a,
+.rt-study summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding-block: .55rem;
+  color: #6d3e86;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  font-weight: 700;
+}
+
+.rt-study summary {
+  display: list-item;
+  cursor: pointer;
+}
+
+.rt-study details {
+  margin-top: 1rem;
+  border-top: 1px solid #e8e4dc;
+}
+
+.rt-study .rt-choice {
+  display: flex;
+  align-items: baseline;
+  gap: .65rem;
+  border: 1px solid #8a8296;
+  border-radius: .65rem;
+  min-height: 44px;
+  padding: .6rem .8rem;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.rt-study .rt-choice + .rt-choice { margin-top: .5rem; }
+.rt-study .rt-choice:has(:checked) { border-color: #6d3e86; background: #f3ecf7; }
+.rt-study .rt-choice span { min-width: 0; }
+.rt-study input[type="radio"] { flex: none; accent-color: #6d3e86; }
+.rt-study :is(textarea, input:not([type="radio"])) { border-color: #8a8296; min-height: 44px; }
+.rt-study :is(summary, textarea):focus-visible { outline: 3px solid #6d3e86; outline-offset: 2px; }
+
+.rt-study table {
+  width: 100%;
+  min-width: 13rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: .875rem;
+  line-height: 1.55;
+}
+
+.rt-study form { container-type: inline-size; }
+.rt-study .rt-table-hint { display: none; }
+.rt-study td, .rt-study th { overflow-wrap: normal; }
+.rt-study [role="region"]:focus-visible { outline-offset: -3px; }
+.rt-study :is(th, td) { padding: .45rem .15rem; border-bottom: 1px solid #e8e4dc; }
+.rt-study thead { background: #fbfaf7; }
+.rt-study .rt-omit { background: #fbedec; color: #b02e26; }
+.rt-study .rt-main { background: #f3ecf7; color: #6d3e86; font-weight: 700; }
+.rt-study td span { display: block; }
+.rt-study .rt-choice code { display: block; margin-top: .15rem; }
+.rt-study textarea::placeholder { color: #6e6879; }
+
+@media (max-width: 420px) {
+  .rt-study form { padding-inline: 12px; }
+  .rt-study :is(.rt-actions, .rt-save) button { padding-inline: 12px; }
+  .rt-study .whitespace-nowrap { white-space: normal; }
+}
+
+@container (width < 13rem) {
+  .rt-study .rt-table-hint { display: block; }
+  .rt-words { grid-template-columns: 1fr; }
+  .rt-study :is(figure, .rt-save, .rt-choice) { padding-inline: 10px; }
+  .rt-bar {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: .25rem;
+  }
+  .rt-bar [aria-hidden] { grid-column: 1 / -1; grid-row: 2; }
+  .rt-bar strong { width: auto; }
+}

@@ -18,7 +18,7 @@ export const DROPBOX_IGNORE_TARGETS = [
 ];
 
 export function applyDropboxIgnore(targets = DROPBOX_IGNORE_TARGETS) {
-  if (process.platform !== "darwin") return [];
+  if (process.platform !== "darwin" || process.env.LEARNING_JULIA_SNAPSHOT === "1") return [];
   const applied = [];
   for (const target of targets) {
     if (!existsSync(target)) continue;
