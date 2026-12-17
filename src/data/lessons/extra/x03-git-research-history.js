@@ -4,13 +4,17 @@ export default {
   id: "git-research-history",
   title: "Gitで研究履歴と公開境界を管理する",
   tag: "commit・branch・tagと機微データを分ける",
+  reflection: {
+    question: "参加者名を含むファイルをコミットしたあと、最新版から削除すると、履歴からも消えますか？",
+    answer: "以前のコミットには内容が残り得ます。公開を止めて履歴と共有範囲を確認します。最初から公開できるファイルを選んで記録することが大切です。",
+  },
   pages: [
     {
-      t: "Gitは監査可能な履歴であり、privacy装置ではない",
+      t: "Gitに残すファイルをどう選ぶ？",
       b: [
-        "Gitは、誰がどのcode・schema・文書を、どの変更単位で残したかを追跡します。過去の判断へ戻り、差分をreviewし、同じcommitから分析を再実行する土台になります。単なるbackupより強いのは、変更の理由と順序をcommitとして読める点です。",
-        "一方、Gitへ記録した機微dataは履歴へ残り得ます。fileを最新状態から削除した、repositoryをprivateにした、名前を匿名風にした、という事実だけでは漏えい対策になりません。何をGitの外へ置くかを、最初のcommitより前に決めます。",
-        "この補講では、公開可能な合成例、localだけのraw data、再生成できる成果物を分離し、commit・branch・tag・releaseの各境界を監査します。Gitはdata access管理や同意、匿名化、backupの代用品ではありません。",
+        "Gitを使うと、コードや文書をいつ、誰が、どう変えたかをたどれます。ある時点の変更をひとまとめにして記録することをコミット（commit）と呼びます。",
+        "参加者の氏名を含むファイルを一度コミットすると、あとでファイルを削除しても過去の履歴に残ることがあります。最初に、何を記録してよいか決めましょう。",
+        "たとえば分析コードと架空の練習データをGitに入れ、参加者の記録はアクセスを制限した別の場所に保管します。再計算できる結果をどこに置くかも決めます。",
       ],
     },
     {
@@ -127,7 +131,7 @@ git show analysis-v1.0 --stat`,
       t: "clean cloneでは、手元にしかない前提が露出する",
       b: [
         "自分の長期利用directoryには、未追跡file、global設定、過去の生成物、REPL stateが残ります。別directoryへのclean cloneまたは配布archiveの展開から始めると、commitされていないcode、絶対path、手作業、未記録dependencyを発見できます。",
-        "private rawはcloneされないのが正しいため、取得・復号・配置の手順を別の安全なchannelで再現できる必要があります。再現testがdataをGitへ入れるよう要求するなら、test設計が公開境界を壊しています。CIには合成・匿名化済みfixtureを使います。",
+        "研究用の元データをGitに入れない場合は、利用権限を持つ人が入手し、復号して保存する手順を別に伝えます。公開の自動テスト（CI）には、公開できる架空の練習データを使います。",
       ],
       code: `git clone <repository> audit-copy
 cd audit-copy
@@ -152,12 +156,12 @@ git status --short`,
       t: "共同研究では責任とrelease手順を先に合意する",
       b: [
         "誰がrawへaccessできるか、誰がschema変更をapproveするか、package更新を誰がreviewするか、tagを誰が打つか、公開archiveを誰が最終確認するかを決めます。全員が全dataへaccessする必要はありません。",
-        "pull requestやcode reviewでは、推定値だけでなく入力契約、参照水準、除外規則、乱数seed、警告、privacy境界の差分を見ます。機微な結果を公開CI logへ出さないことも確認します。",
+        "変更の確認を依頼するときは、使うデータと列の定義、比較の基準、除外の条件、乱数の種、警告を確認します。公開される自動テストの記録にも個人情報や非公開の結果が出ていないか確かめましょう。",
         "長期的には、研究終了後の保管期限、repositoryの管理者交代、remote service停止、暗号鍵、data利用契約の終了も計画します。Git historyが読めても、10年後に環境とdataへ適法に到達できなければ再現経路は切れます。",
       ],
     },
     {
-      t: "配布templateで、公開前の停止条件を練習する",
+      t: "配布テンプレートで公開前の確認を練習する",
       b: [
         "download版には`.gitignore`、`.gitattributes`、公開合成例、private rawのREADME、`study.toml`、実行入口が含まれます。まず合成例のまま実行し、次にdummy fileを`data/raw/`へ置いてignoreを確認します。実在する機微dataで練習しないでください。",
         "公開前の停止条件は、予期しないtracked file、stage差分の未review、schema未検証、clean run失敗、主要結果の説明不能な変化、機微metadataの混入、tagと報告書の不一致です。一つでもあればreleaseしません。",

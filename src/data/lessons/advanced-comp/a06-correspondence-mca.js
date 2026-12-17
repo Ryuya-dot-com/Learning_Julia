@@ -4,6 +4,10 @@ export default {
   id: "correspondence-analysis-mca",
   title: "コレスポンデンス分析と多重コレスポンデンス分析（MCA）",
   tag: "χ²残差行列のSVDからBurt行列・Benzécri補正・馬蹄形反例・Procrustes安定性評価まで",
+  reflection: {
+    question: "同じ表を別の環境で分析すると、第1軸の左右が反転しました。解釈は変わりますか？",
+    answer: "軸の符号だけが反転したなら、点どうしの距離や近さは同じです。符号をそろえてから配置や軸の解釈を比べます。",
+  },
   pages: [
     {
       t: "カイ二乗統計量の幾何学：標準化残差行列のSVDとしてのコレスポンデンス分析",

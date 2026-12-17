@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="630" height="368" viewBox="0 0 630 368" role="img" aria-labelledby="title desc">
+  <title id="title">初めての型と、同じ型での再実行</title>
+  <desc id="desc">小数の配列向けに作った機械語を次の計算でも使う。入力の値が変われば、平均は新しく計算する。</desc>
+  <rect width="630" height="368" fill="#fff" rx="18"/>
+  <g font-family="'Hiragino Sans','Yu Gothic',sans-serif" font-size="23" fill="#2a2733">
+    <text x="26" y="41" font-weight="700">1回目</text>
+    <text x="129" y="41" font-size="21" fill="#615970">小数の配列を初めて渡す</text>
+    <text x="26" y="223" font-weight="700">2回目</text>
+    <text x="129" y="223" font-size="21" fill="#615970">同じ型で、値を変えて渡す</text>
+    <g text-anchor="middle">
+      <g fill="#f1eff6">
+        <rect x="24" y="66" width="157" height="105" rx="14"/>
+        <rect x="24" y="248" width="157" height="105" rx="14"/>
+      </g>
+      <text x="102" y="109" font-weight="600">入力</text>
+      <text x="102" y="144" font-family="Menlo,monospace" font-size="21">[2.0, 4.0]</text>
+      <text x="102" y="291" font-weight="600">入力</text>
+      <text x="102" y="326" font-family="Menlo,monospace" font-size="21">[4.0, 6.0]</text>
+      <rect x="222" y="66" width="188" height="105" rx="14" fill="#65408b"/>
+      <rect x="222" y="248" width="188" height="105" rx="14" fill="#f5eefb" stroke="#795398" stroke-width="2"/>
+      <g font-weight="600" fill="white">
+        <text x="316" y="109">機械語を</text>
+        <text x="316" y="144">作る</text>
+      </g>
+      <g font-weight="600" fill="#5a347a">
+        <text x="316" y="291">機械語を</text>
+        <text x="316" y="326">再利用する</text>
+      </g>
+      <g fill="#e4f5ed">
+        <rect x="452" y="66" width="154" height="105" rx="14"/>
+        <rect x="452" y="248" width="154" height="105" rx="14"/>
+      </g>
+      <g fill="#16593e">
+        <text x="529" y="109" font-size="21">平均を計算</text>
+        <text x="529" y="146" font-weight="700" font-size="29">3.0</text>
+        <text x="529" y="291" font-size="21">平均を計算</text>
+        <text x="529" y="328" font-weight="700" font-size="29">5.0</text>
+      </g>
+    </g>
+    <path d="M188 118h25m-8-8 8 8-8 8M418 118h25m-8-8 8 8-8 8M188 300h25m-8-8 8 8-8 8M418 300h25m-8-8 8 8-8 8" fill="none" stroke="#716780" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+</svg>

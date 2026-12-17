@@ -3,20 +3,24 @@
 export default {
   id: "julian-design-patterns",
   title: "Juliaらしい設計技法：多重ディスパッチ・ゼロコスト構造体・マクロ",
-  tag: "未知の型が既存ソルバを無改造で貫通する合成性と、isbits連続メモリ・ASTマクロの仕組みを掴む",
+  tag: "独自の型で同じ計算を試し、構造体のメモリ配置とマクロの仕組みを学ぶ",
+  reflection: {
+    question: "同じ関数名で、数値どうしの場合と、数値と独自の型を渡した場合とで処理を変えられますか？",
+    answer: "引数の型の組に応じたメソッドを定義できます。Juliaが呼び出し時に組み合わせに合う処理を選ぶ仕組みを多重ディスパッチと呼びます。",
+  },
   pages: [
     {
-      t: "単一ディスパッチ（クラス所属）と多重ディスパッチ（引数の型の組）の決定的な違い",
+      t: "点と区間の組み合わせで距離の計算を変える",
       b: [
-        "PythonやC++などのオブジェクト指向言語では、メソッドは `x.combine(y)` のように **「第1引数 `x` のクラス」に所有される単一ディスパッチ（Single Dispatch）** が基本です。この方式では、ライブラリAの型とライブラリBの型を組み合わせる対称な演算や、新しい数値型を既存のアルゴリズムへ流し込む場面で、どちらのクラスを書き換えるかという壁（Expression Problem）にぶつかります。",
-        "Juliaはクラスにメソッドを閉じ込めず、**関数に与えられるすべての引数の型のタプル `(typeof(x), typeof(y), ...)` 全体を見て、最も具体的なメソッドをコンパイル時に選ぶ「多重ディスパッチ（Multiple Dispatch）」** を中核に据えています。",
-        "下の例のように、観測値の型（点観測 `PointObs` と区間観測 `RangeObs`）ごとの合成規則を独立したメソッドとして書き足すだけで、既存のコードを1行も壊さずに新しい組み合わせへ拡張でき、各組み合わせに対して専用の機械語が生成されます。",
+        "反応時間を520ミリ秒と記録できた試行と、480〜510ミリ秒のどこかとしか分からない試行があります。2つの記録の最短距離は何ミリ秒でしょう？　数と配列の例から始めたい方は、補講「多重ディスパッチ入門」を先に試せます。",
+        "単一ディスパッチでは、1つの対象の型を手がかりにメソッドを選びます。Juliaの**多重ディスパッチ**では、位置で渡したすべての引数の型から、当てはまる最も具体的なメソッドを選びます。呼び出し時の型が前もって分かる場合、コンパイラは選択を済ませておけます。",
+        "点を `PointObs`、区間を `RangeObs` という構造体で表します。`overlap_dist(a, b)` に点と区間を渡すと、点が区間内なら距離は0、区間外なら最も近い端までの距離を返します。2つの引数の順序を含めて4通りの定義を用意します。",
       ],
       code: `abstract type AbstractObs end
 struct PointObs <: AbstractObs; x::Float64; end
 struct RangeObs <: AbstractObs; lo::Float64; hi::Float64; end
 
-# 2つの引数の型のペア (typeof(a), typeof(b)) ごとに最適な規則を定義
+# 点と区間の組み合わせごとに最短距離を定義
 overlap_dist(a::PointObs, b::PointObs) = abs(a.x - b.x)
 overlap_dist(a::PointObs, b::RangeObs) = max(0.0, max(b.lo - a.x, a.x - b.hi))
 overlap_dist(a::RangeObs, b::PointObs) = overlap_dist(b, a) # 対称性を1行で委譲
@@ -29,7 +33,8 @@ println((pt_pt = overlap_dist(p, PointObs(505.0)),
          n_methods = length(methods(overlap_dist))))`,
       out: `(pt_pt = 15.0, pt_rg = 10.0, rg_pt = 10.0, n_methods = 4)`,
       a: [
-        "`overlap_dist(a::RangeObs, b::PointObs) = overlap_dist(b, a)` のように引数の順序を入れ替えて委譲できるのも、メソッドが特定の1クラスに従属していないからです。`methods(f)` で登録済みメソッド一覧、`@which overlap_dist(p, r)` で実際に選ばれた定義を即座に確認できます。",
+        "`pt_rg` は520から区間の上端510までの距離で、10ミリ秒です。距離は順序を入れ替えても同じなので、`rg_pt` の計算では `overlap_dist(b, a)` と書いて点と区間の定義を再利用しています。",
+        "`methods(overlap_dist)` で4つの定義の一覧、`@which overlap_dist(p, r)` でこの呼び出しに使われる定義を確認できます。",
       ],
     },
     {
@@ -181,7 +186,7 @@ println((from_prob  = round.(to_probs(ProbVec([0.2, 0.8])); digits = 3),
       ],
       ans: 0,
       why: "汎用ソルバが `Real` 抽象型（または型制約なしのダックタイピング）で書かれていれば、内部で呼ばれる `+`, `-`, `*` に対して `Uncertain` 同士や `Real` と `Uncertain` のメソッドを多重ディスパッチで定義しておくだけで、ソルバ全体が `Uncertain` 型に特化した機械語としてコンパイルされます。",
-      hint: "1〜2ページ目で見た「単一ディスパッチ（クラス所属）」と「多重ディスパッチ（引数の型のタプル特化）」の違いを思い出しましょう。",
+      hint: "点と区間のどちらを渡すかで、同じ名前の関数が処理を選び分けた例を思い出しましょう。",
     },
     {
       k: "fill",

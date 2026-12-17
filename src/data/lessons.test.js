@@ -6,6 +6,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LESSONS } from "./lessons/eager.js";
 import { LESSONS as LESSON_CATALOG, loadLesson } from "./lessons/index.js";
+import { consoleScreens } from "./consoleScreens.js";
 import { SECTIONS } from "./sections.js";
 import { CHEATS, CHEAT_GROUPS } from "./cheats.js";
 import { buildLessonItems } from "./lessons/registry.js";
@@ -18,6 +19,34 @@ const NUMBERED_LESSON_REFERENCE = /レッスン[0-9０-９]+/;
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 const mods = import.meta.glob("./lessons/*/*.js", { eager: true });
+
+describe("実行画面", () => {
+  it("各レッスンと研究実習のスクリーンショットに原寸と代替説明がある", () => {
+    const names = new Set(["julia-project", "quarto-render"]);
+    for (const page of LESSONS.flatMap((lesson) => lesson.pages)) {
+      if (!page.screen) continue;
+      names.add((page.lang === "R" ? "r-" : "julia-") + page.screen);
+      if (page.rCode) {
+        expect(page.rNote).toBeTruthy();
+        names.add("r-" + page.screen);
+      }
+    }
+    for (const lang of ["julia", "r"]) {
+      for (const task of ["report", "correct", "all"]) names.add(lang + "-" + task);
+    }
+    expect([...names].sort()).toEqual(Object.keys(consoleScreens).sort());
+    const folder = join(ROOT, "public", "screens");
+    expect(readdirSync(folder).filter((f) => f.endsWith(".png")).sort()).toEqual([...names].map((n) => n + ".png").sort());
+    for (const name of names) {
+      const { width, height, alt, caption } = consoleScreens[name];
+      const png = readFileSync(join(folder, name + ".png"));
+      expect(png.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], name).toEqual([width, height]);
+      expect(alt.length).toBeGreaterThan(10);
+      expect(caption.length).toBeGreaterThan(10);
+    }
+  });
+});
 
 describe("セクション定義", () => {
   it("dir が重複していない", () => {
@@ -139,6 +168,20 @@ describe("レッスンデータ", () => {
     }
   });
 
+  it("全レッスンの振り返りに固有の問いと解説がある", () => {
+    const questions = new Set();
+    for (const { id, reflection } of LESSONS) {
+      expect(reflection.question, id).toContain("？");
+      expect(reflection.answer.trim(), id).not.toBe("");
+      expect(questions.has(reflection.question), id).toBe(false);
+      questions.add(reflection.question);
+      for (const text of [reflection.question, reflection.answer]) {
+        expect(text.split("`").length % 2, id).toBe(1);
+        expect(text, id).not.toMatch(NUMBERED_LESSON_REFERENCE);
+      }
+    }
+  });
+
   it("番号付きレッスンの num は 1 からの連番", () => {
     const nums = LESSONS.filter((l) => l.num != null).map((l) => l.num);
     expect(nums).toEqual(nums.map((_, i) => i + 1));
@@ -160,16 +203,18 @@ describe("番号に依存しない参照", () => {
     }
   });
 
+  const internalText = /教材の自動検証|定期CI|CHECK_PASS|拡充スプリント|ACTUAL_HANDOFFS|\bfixture\b|必須概念と出力読解|任意実装ラボ/i;
+
   it("学習ページの説明とRの補足に開発用の記録を含めない", () => {
     for (const lesson of LESSONS) {
-      expect(JSON.stringify(lesson)).not.toMatch(/教材の自動検証|定期CI|CHECK_PASS|拡充スプリント|ACTUAL_HANDOFFS/);
+      expect(JSON.stringify(lesson), lesson.id).not.toMatch(internalText);
       for (const page of lesson.pages) {
         if (page.rNote) expect(page.rNote.split("`").length % 2).toBe(1);
       }
     }
   });
 
-  it("ノートブックとロードマップに『レッスン+番号』がない", () => {
+  it("各ノートの冒頭で最初の課題を案内し、本文とロードマップに開発記録を出さない", () => {
     const notebookDir = join(ROOT, "public", "notebooks");
     const files = readdirSync(notebookDir)
       .filter((name) => name.endsWith(".jl"))
@@ -177,7 +222,14 @@ describe("番号に依存しない参照", () => {
     files.push(join(ROOT, "public", "roadmap.html"));
 
     for (const file of files) {
-      expect(readFileSync(file, "utf8"), file).not.toMatch(NUMBERED_LESSON_REFERENCE);
+      const source = readFileSync(file, "utf8");
+      expect(source, file).not.toMatch(NUMBERED_LESSON_REFERENCE);
+      const body = source.split("PLUTO_PROJECT_TOML_CONTENTS")[0];
+      expect(body, file).not.toMatch(internalText);
+      if (file.endsWith(".jl")) {
+        const intro = body.split('md"""')[1].split('"""')[0];
+        expect(intro, file).toMatch(/最初に試すこと.*課題1/);
+      }
     }
   });
 });
@@ -1327,7 +1379,7 @@ describe("発展ブロックの学習深度契約", () => {
     expect(roadmap).toContain("初回はコードを実行しなくても修了");
     expect(roadmap).toContain("モデル式の読み方");
     expect(roadmap).toContain("シミュレーションは任意");
-    expect(notebook).toContain("任意実装ラボ");
+    expect(notebook).toContain("Juliaで計算を試したい課題だけ選んでください");
     expect(notebook).toContain("ノートを実行しなくてもSTEP 5の学習は完了");
     expect(notebook).toContain("計算例の確認、研究計画書の達成、未検証の点を分けて");
   });
@@ -1542,7 +1594,9 @@ describe("within／betweenデザインと混合効果モデル回の学習契約
     const code = lesson.pages.map((page) => page.code || "").join("\n");
     expect(text).toContain("(naive = 5.47, mixed = 22.0)");
     expect(text).toContain("(random_intercept = 3.93, random_slope = 6.89)");
-    expect(text).toContain("(conflated = 1.03, between = 3.02, within = 1.0)");
+    expect(code).toContain("transform!(groupby(context, :subj), :x_raw => mean => :x_between)");
+    expect(code).toContain("effects(design, m_slope; level = 0.95)");
+    expect(text).toContain("(conflated = 1.03, between = 2.85, within = 1.0)");
     expect(text).toContain("(lr = 7.27, p = 0.007)");
     expect(text).toContain("theta = [0.887, -0.0, 0.0]");
     expect(text).toContain("odds_ratio = 3.17");
@@ -1559,7 +1613,7 @@ describe("within／betweenデザインと混合効果モデル回の学習契約
     expect(text).toContain("random_intercept = 0.034");
     expect(text).toContain("random_slope = 0.086");
     expect(text).toContain("lag1_conditional_residual = 0.316");
-    expect(text).toContain("predicted_rt");
+    expect(code).toContain("row.condition_centered, round(row.rt, digits = 2)");
     expect(text).toContain("451.47");
     expect(text).toContain("561.56");
     expect(text).toContain("all_pairwise_comparisons = 6");
@@ -1892,7 +1946,7 @@ describe("埋め込み図版・チートシート・URLハッシュ遷移", () =
 });
 
 describe("可視化・段階的演習配置・選択肢長バイアス防止の品質契約", () => {
-  it("全70レッスンすべてが実在する概念SVG図版（76か所以上のpage.fig・75枚以上のSVG）を持つ", () => {
+  it("全レッスンが実在する概念SVG図版（76か所以上のpage.fig・75枚以上のSVG）を持つ", () => {
     const illustratedLessons = new Set();
     let figPlacements = 0;
     for (const lesson of LESSONS) {
@@ -1913,7 +1967,7 @@ describe("可視化・段階的演習配置・選択肢長バイアス防止の�
     expect(illustratedLessons.size).toBe(LESSONS.length);
   });
 
-  it("7ページ以上の全26中長尺レッスンがafterPageで段階的に演習を挟み、全69レッスンで出題順が単調増加する", () => {
+  it("7ページ以上の全26中長尺レッスンがafterPageで段階的に演習を挟み、全レッスンで出題順が単調増加する", () => {
     const mediumAndLongLessons = LESSONS.filter((lesson) => lesson.pages.length >= 7);
     expect(mediumAndLongLessons.length).toBeGreaterThanOrEqual(26);
     for (const lesson of mediumAndLongLessons) {

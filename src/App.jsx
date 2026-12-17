@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from "react";
 import { C, JP, GLOBAL_CSS } from "./theme.js";
 import { LessonView, Home, CheatSheet, ToolkitView, Sidebar } from "./views.jsx";
 import { LESSONS, loadLesson } from "./data/lessons/index.js";
@@ -87,6 +87,9 @@ function LessonRoute({ meta, step, onStepChange, progress, activePath, onAnswer,
   );
 }
 
+const ReportGuide = lazy(() => import("./study/ReportGuide.jsx"));
+const ReactionStudy = lazy(() => import("./study/ReactionStudy.jsx"));
+
 function pathForId(id) {
   return LEARNING_PATHS.find((p) => p.id === id) || LEARNING_PATHS[0];
 }
@@ -138,6 +141,7 @@ export default function JuliaLearningApp() {
           prev.name === parsed.name &&
           prev.pathId === parsed.pathId &&
           prev.id === parsed.id &&
+          prev.recipeId === parsed.recipeId &&
           (prev.step || 1) === (parsed.step || 1) &&
           (prev.tab || "rosetta") === (parsed.tab || "rosetta")
         ) {
@@ -156,6 +160,8 @@ export default function JuliaLearningApp() {
 
   useEffect(() => {
     const title = view.name === "lesson" ? LESSONS.find((l) => l.id === view.id)?.title :
+      view.name === "report" ? "JuliaとQuartoでHTMLレポートを作る" :
+      view.name === "study" ? "反応時間の研究実習" :
       view.name === "cheat" ? "Julia チートシート" :
       view.name === "toolkit" ? "Julia 逆引き・スターターレシピ" : null;
     document.title = title ? `${title} — はじめてのJulia` : "はじめてのJulia — 研究室のためのプログラミング入門";
@@ -167,6 +173,7 @@ export default function JuliaLearningApp() {
   }, [viewKey]);
   // 再訪時にも初見判定を保つため、未クリアの問題も含めて誤答を記録する。
   const [progress, setProgress] = useState({ done: {}, missed: {} });
+  const [study, setStudy] = useState({ step: 0 });
   const [activePath, setActivePath] = useState(() => pathForId(view.pathId));
   const selectPath = (path) => {
     setActivePath(path);
@@ -176,7 +183,6 @@ export default function JuliaLearningApp() {
   };
   const [cheatQuery, setCheatQuery] = useState("");
   const [toolkitQuery, setToolkitQuery] = useState("");
-  const [toolkitRecipeId, setToolkitRecipeId] = useState("");
 
   const recordAnswer = useCallback((lid, i, correct) => {
     const key = correct ? "done" : "missed";
@@ -195,19 +201,19 @@ export default function JuliaLearningApp() {
   }, [navigate]);
   const openToolkit = useCallback((initialQuery, tab = "rosetta", recipeId = "") => {
     setToolkitQuery(typeof initialQuery === "string" ? initialQuery : "");
-    setToolkitRecipeId(typeof recipeId === "string" ? recipeId : "");
     const normalized = tab === "why" ? "why" : tab === "recipes" ? "recipes" : "rosetta";
-    navigate({ name: "toolkit", tab: normalized });
+    navigate({ name: "toolkit", tab: normalized, recipeId });
   }, [navigate]);
-  const handleToolkitTab = useCallback((tab) => {
+  const handleToolkitTab = useCallback((tab, recipeId) => {
     const normalized = tab === "why" ? "why" : tab === "recipes" ? "recipes" : "rosetta";
-    const nextView = { name: "toolkit", tab: normalized };
+    const nextView = { name: "toolkit", tab: normalized, recipeId };
     syncHistory(nextView, "replace");
     setView(nextView);
   }, [syncHistory]);
 
   const reset = () => {
     setProgress({ done: {}, missed: {} });
+    setStudy({ step: 0 });
     setActivePath(LEARNING_PATHS[0]);
     navigate({ name: "home" });
   };
@@ -230,6 +236,18 @@ export default function JuliaLearningApp() {
         onToolkit={openToolkit}
       />
     );
+  } else if (view.name === "report") {
+    body = (
+      <Suspense fallback={<p role="status">実習を読み込んでいます…</p>}>
+        <ReportGuide onHome={openHome} rule={study.rule} />
+      </Suspense>
+    );
+  } else if (view.name === "study") {
+    body = (
+      <Suspense fallback={<p role="status">実習を読み込んでいます…</p>}>
+        <ReactionStudy state={study} setState={setStudy} onHome={openHome} />
+      </Suspense>
+    );
   } else if (view.name === "cheat") {
     body = <CheatSheet onHome={openHome} onToolkit={openToolkit} initialQuery={cheatQuery} />;
   } else if (view.name === "toolkit") {
@@ -240,13 +258,14 @@ export default function JuliaLearningApp() {
         onCheat={openCheat}
         initialQuery={toolkitQuery}
         initialTab={view.tab || "rosetta"}
-        initialRecipeId={toolkitRecipeId}
+        initialRecipeId={view.recipeId}
         onTabChange={handleToolkitTab}
       />
     );
   } else {
     body = (
       <Home
+        studyStep={study.step}
         lessons={LESSONS}
         progress={progress}
         onOpen={openLesson}

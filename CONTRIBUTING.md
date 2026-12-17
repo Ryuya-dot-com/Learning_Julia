@@ -4,6 +4,8 @@
 
 ## レッスンの追加方法
 
+`npm run lesson` で章IDとタイトルを一覧できます。`npm run lesson -- r-to-julia` のように章ID、タイトルの一部、または本文ファイルのパスを渡すと、対象が1章ならコース内の位置、検索語、画面順、画像、配布物、変更時に選ぶ検査と対象ページ番号を表示します。説明ページ番号は `pages` の先頭を1とします。URLの末尾の番号には途中問題も含みます。
+
 レッスン本文は1本につき1ファイルです。`src/data/lessons/<セクション>/` に本文を追加し、`src/data/lessons/catalog.js` に同じ `path`・`id`・`title`・`tag`・`exCount` と、本文に実在する検索語 `kw`（5語以上）を登録します。本文だけでは一覧に表示されず、同期検査・検索語検査も失敗します。
 
 ```
@@ -24,14 +26,68 @@ src/data/
 
 通常は説明の後に全問題を並べます。問題を途中に置く場合は、各問題に `afterPage: "説明ページのtと同じ文字列"` を指定します。その説明の直後に問題を表示し、問題の下から同じ説明を開けます。参照先は章内で一意である必要があり、見出しを変更するときは `afterPage` も更新してください。問題番号と進捗は引き続き `ex` の配列順なので、読順に合わせて並べます。回帰診断とVIFの章で使用しています。
 
+各章の `reflection.question` と `reflection.answer` に、修了時の振り返りの問いと解説を用意します。練習問題とは別の例で、答えの理由や結果の読み方を説明できる問いにします。任意の振り返りは採点数に含めません。
+
+`rNote` は対応するページに書きます。`src/data/toolkit.js` で `compareR: true` を指定したコースでは、各レッスンに少なくとも1つ必要で、説明を最初から開いて表示します。`nextPath` を指定すると、修了後の一覧から次のコースに進めます。
+
 ## 開発
 
+Node.jsは `.node-version` のメジャー版を使います。`npm run check -- doctor` はNode.js、Julia、Python、Quarto、R、JuliaConnectoRの版とWeb用パッケージの有無を表示します。本編と多カテゴリモデルの両方で、Juliaが直接依存するパッケージを見つけられるかも確認します。実際の読み込みや数値計算は各検査で確かめます。
+
+普段の編集ではリポジトリのルートで次を実行します。1行目は検査の予定を確認するときに使います。2行目だけで検査の選択と実行ができます。
+
 ```bash
-npm install
-npm run dev      # 開発サーバ
-npm test         # レッスンデータの検証
-npm run build && npm run preview  # 公開と同条件での確認(base パスが効くのは preview のみ)
+npm run check -- changed --isolated --plan
+npm run check -- changed --isolated
 ```
+
+`changed` は `HEAD` と現在の作業ツリーを比較します。ステージ済みの編集、未ステージの編集、削除、移動前後のパス、Gitが無視していない新規ファイルが対象です。差分がなければ検査を行いません。`--since HEAD~1` を加えると、直前のコミットを含めて現在のファイルを検査します。
+
+`--isolated` はGitで管理中のファイルと、検査対象のフォルダに新しく追加した未追跡のファイルを一時ディレクトリへコピーします。保存した未コミットの編集も対象です。Gitが無視する未追跡ファイル、`.env`、演習の個人用解答、テンプレートの非公開入力はコピーしません。終了時には一時コピーとその中の出力を削除します。
+
+Web用の依存は一時コピーで `npm ci` を実行して用意します。必要なNode.jsの版が異なる場合は `npm exec` で指定版を使います。初回やキャッシュにないパッケージの取得にはネット接続が必要です。npmのキャッシュ、Juliaのパッケージ、ブラウザ本体は通常の環境を使います。
+
+開発サーバーを使う場合や、失敗したブラウザ検査の画像・トレースを手元に残したい場合は、通常の作業コピーで実行します。
+
+```bash
+npm ci
+npm run dev
+```
+
+### 検査を選ぶ
+
+`changed` は差分があれば `quick` を選び、ファイルの場所に応じて検査を追加します。たとえば `src/study/ReportGuide.jsx` の編集には実習のブラウザ検査、`examples/rt-report/report.qmd` の編集にはさらにZIPの照合とQuartoでの再実行が加わります。`public/data/rt_data.csv` はR連携とHTMLレポートの両方で使うため、両実習の再実行、掲載例とノートの検査も選びます。
+
+判定はファイル単位です。新しい配布物や連携先を追加するときは `scripts/check-changes.mjs` の判定と `scripts/check-workspace.mjs` のコピー対象を確認してください。必要な検査を `changed study` のように追加することもできます。`npm run check` の既定は `quick` です。
+
+```bash
+npm run check -- changed --since HEAD~1 --isolated --plan
+npm run check -- bundles
+npm run check -- release --isolated
+```
+
+| 対象 | 検査内容 |
+| --- | --- |
+| `quick` | Vitestと本番ビルド |
+| `flow` | 本文の表示、検索、ロードマップ、キーボード操作や画面遷移 |
+| `study` | 反応時間の研究実習、HTMLレポート、RからJuliaを呼ぶ実習の画面とダウンロード |
+| `answers` | 全問の登録解と進捗、R入門とR統計の両コースを幅320pxで修了まで操作 |
+| `browser` | `flow`、`study`、`answers` を含む本編の操作と静的P2プレビュー |
+| `bundles` | Pythonの標準ライブラリで両実習のZIPを原本と照合し、完成版HTMLの本文・表・図を検査 |
+| `chapters` | 掲載コードの対象ページと、反応時間の研究実習のスクリプトを実行 |
+| `examples` | `chapters` と配布レシピ14本 |
+| `r-bridge` | RからJuliaに接続し、配布ZIPで2通りの集計を照合 |
+| `report` | 配布用HTMLとZIPを照合し、Quartoで正解のみ・全試行を再実行 |
+| `notebooks` | 演習ノートの解答判定とフィードバック |
+| `numeric` | 本編の数値検査の選択と実行 |
+| `public` | GitHubの公開条件に対応する `quick browser numeric notebooks examples` |
+| `release` | 公開前の一式。`public` に `bundles r-bridge report` を追加 |
+
+検査コマンドは配布物の更新も公開も行いません。原本を編集したら、下記の各実習の `--build` で配布物を更新します。`bundles` を含めると、Web用パッケージの導入やJuliaの起動の前にZIPの不一致を検出できます。
+
+ブラウザ検査にはChromiumを使います。必要ならNode.jsの指定版で `npm ci` を実行した作業コピーで `npx playwright install chromium` を実行してください。`npm run test:e2e -- --grep 'R入門'` のように個別のテストを選ぶこともできます。登録解の受理は、設問の正しさや初学者の理解を保証しません。
+
+Juliaの検査にはJulia 1.12を使います。`--isolated` では、掲載例やノートの検査に入る前に `validation`、数値検査にはさらに `validation/categorical` のパッケージを準備します。R連携とQuarto実習は、それぞれ配布用の設定ファイルから独立した環境を復元します。初回はダウンロードと事前コンパイルに時間がかかります。通常の作業コピーでは [検証環境](validation/README.md) を事前に準備してください。検査は最初の失敗で停止します。R・Stanの完全検査、Plutoでのノート全体の実行、研究用P2検査はそれぞれ別の手順です。
 
 `main` 宛てのPRでは公開条件を検証します。GitHub Pages への公開は `main` の更新時または `main` での手動実行時に、すべての必須検査が通った後に行います。
 
@@ -46,7 +102,39 @@ julia --startup-file=no --project=validation scripts/notebook-input-test.jl
 julia --startup-file=no --project=validation --threads=2 scripts/teaching-examples-test.jl
 ```
 
-後者はCSVの読み込みと集計・結合、中級3・5、上級5・6の計20欄を画面と同じコピー処理で取り出し、REPLのスコープ規則で実行して掲載出力と照合します。配布レシピ10本も一時ディレクトリで実行し、欠測、非有限値、先頭ゼロ付きIDなどを検査します。
+二項GLMMの対話図は `public/data/glmm-probabilities.jl` の合成データから作ります。`julia --startup-file=no --project=validation scripts/build-glmm-figure.jl` で `src/data/glmmPredictions.json` を更新します。`chapters` は80人×16項目×3通りの符号化について、図とJuliaの予測、係数、観測条件を照合します。`Rscript` があれば、Rで符号化の向き、個人平均、標準化、逆リンクも確認します。区間の静止画は `glmm-predictions` の説明2〜4を配布ファイルと同じディレクトリで順に実行し、生成した `glmm-intervals.svg` を `public/figures/` に置きます。
+
+補講24の図とJulia実習は同じ `public/data/gamm-grid.csv` を読みます。表の更新時は章の冒頭から保存した `gamm-curves.R` を空のフォルダで `Rscript --vanilla gamm-curves.R` として実行し、生成されたCSVを配置します。`Rscript` と `mgcv` がある場合、`chapters` は再推定して全列を照合し、設計行列で直接引いた差と分散も確かめます。[predict.gam](https://stat.ethz.ch/R-manual/R-devel/library/mgcv/html/predict.gam.html) の `lpmatrix` と [vcov.gam](https://stat.ethz.ch/R-manual/R-devel/library/mgcv/html/vcov.gam.html) の `unconditional` を参照してください。
+
+補講25〜29のJulia・R実習は `src/data/eyePractice.js` で各ページのコードから組み立てます。補講25・28は同じ `public/data/gaze-pupil.csv` を使います。補講27・29の予測表を更新するときは、空のフォルダに章の冒頭からRの実習を保存し、`Rscript --vanilla visual-world.R` と `Rscript --vanilla pupil-gamm.R` を実行します。`visual-world-refit.csv` と `pupil-gamm-refit.csv` の値を確認し、ファイル名から `-refit` を除いて `public/data/` に配置します。補講29では生成時の既知の係数0.6を使います。[bam](https://stat.ethz.ch/R-manual/R-devel/library/mgcv/html/bam.html) の `AR.start` と `std.rsd`、[predict.gam](https://stat.ethz.ch/R-manual/R-devel/library/mgcv/html/predict.gam.html) の `lpmatrix` を参照してください。図は作業コピーで `julia --startup-file=no --project=validation scripts/generate-lesson-figures.jl` を実行し、該当のSVGと掲載値を確認します。
+
+日常の表操作は `src/data/rPackages.js`、ファイル形式や研究用パッケージの対訳は `src/data/researchPackages.js` に追加します。`recipeId` で完成図のあるレシピを指定できます。作図例は `src/data/plotRecipes.js` と `src/data/toolkit.js` のレシピ5を参照してください。配布するコードで作ったPNGを `public/figures/recipes/` に置きます。`examples` は5枚のPDF・PNGの形式、4つの作図用CSVと代表値を検査します。
+
+`rPackages` はパッケージ名の絞り込みに使います。`chapters` で補講21・22と逆引きの主な表操作を検算します。`Rscript` とreadr・dplyr・tidyrがそろう場合は補講21の横持ち表をJuliaの出力と照合します。修正問題は `fill` の `initial` に修正前の文字列、`before` と `after` にそれぞれの標準出力を指定します。問題のコードは単独で実行できる形にし、`rt_data.csv` を読む場合は `trials: true` を付けます。`npm run lesson -- 章ID` で確認した問題のページ番号を `catalog.js` の `repairSteps` に配列で記載します。`chapters` で修正前と `accept` の全候補を別々のモジュールで実行します。入力は表示と文字列照合に使い、実行しません。
+
+抽出する章とページ番号は `scripts/teaching-chapters.mjs` にあります。`scripts/teaching-examples-test.jl` はCSVの読み込み・集計・結合、参加者ごとの条件差、記述統計・確率分布・検定・回帰・混合モデル、符号化・中心化・予測プロット、中級1・3・5、上級5・6、交互作用・GAMM、視線計測と瞳孔径、表操作とコードレビューなどの計112欄を画面と同じコピー処理で取り出し、REPLのスコープ規則で実行して掲載出力と照合します。JIT入門の2欄では実行時間の大小を固定せず、平均と配列の型を検査します。配列の共有とコピーの6欄では、出力、元の列と換算後の全行、列の共有を確認します。`Rscript` があれば、数値ベクトルとCSVのRの比較例も実行します。型安定性とJITの5欄は入力型を変えたときの値と型を確認し、`@code_warntype` の2欄は `Body::` の行を大文字・小文字を区別せず照合します。`Rscript` があればRの `0` と `0L` の違いも検査します。多重ディスパッチ入門はJuliaの4欄と、`Rscript` があればRの2欄を実行し、配列どうしのメソッドを追加する前後の結果を確認します。ループとドット記法はJuliaとRの各5欄を順に試し、換算結果、試行順と境界値による連続回数の違いを確かめます。発展例の `BenchmarkTools` は手元で実行し、5万件の結果の一致を確認します。時間の大小は採点しません。反応時間の研究実習では、配布CSVを使ってブラウザの集計と `src/study/rt-study.jl` の出力を比較します。`Rscript` があれば `rt-study.R` も同じ条件で実行します。配布レシピ14本も一時ディレクトリで実行し、欠測、非有限値、先頭ゼロ付きIDなどを検査します。
+
+### RからJuliaを呼ぶ実習
+
+`examples/r-to-julia/` のソースと `public/data/rt_data.csv` を使います。Python 3、Rscript、Julia、RパッケージのJuliaConnectoRが必要です。R 4.6.1、Julia 1.12.6、JuliaConnectoR 1.1.7で確認しています。初回のパッケージ取得にはネット接続が必要です。
+
+- `python3 scripts/build-r-to-julia.py --build` は一時フォルダでRからJuliaを呼び、検査に通ったZIPを `public/templates/r-to-julia.zip` に書き出します。
+- `npm run check -- r-bridge --isolated` は配布ZIPとソースを照合し、数値・欠損の往復、2つの集計条件、CSVの行順を変えた場合と片方の条件が欠けた場合を確かめます。Juliaの設定ファイルとRの `JULIA_PROJECT` が変わっていないことも調べます。
+- `r-connect.png`、`r-gaps.png`、`r-run.png` はZIPを展開した作業フォルダでRを起動し、連携レッスンにある順に実行して撮影します。本文のコードがRなら `lang: "R"` と `screen` を組み合わせます。
+
+### HTMLレポート実習
+
+原稿・Juliaの設定・読者向け手順は `examples/rt-report/`、CSVは研究実習と共通の `public/data/rt_data.csv` です。配布物には、この5ファイルと正解のみの完成版HTMLを入れます。Python 3の標準ライブラリを使います。再実行と更新にはJuliaとQuartoも必要です。Julia 1.12.6とQuarto 1.7.33で動作を確認しています。
+
+- `python3 scripts/build-rt-report.py` はZIPの内容を原本と照合し、HTMLの本文・表・図・外部参照を検査します。
+- `npm run check -- report --isolated` は上記に加えて、一時フォルダで環境を復元し、原稿の `correct_only` を切り替えて両条件の数値と図の変化を確認します。初回はパッケージの準備に時間がかかります。
+- `python3 scripts/build-rt-report.py --build` は両条件の検算後に `public/templates/rt-report.html` と `rt-report.zip` を作り直します。ブラウザで完成例とZIP内のHTMLを開いてから、原本と配布物を一緒にコミットします。
+
+### JuliaとRの実行画面
+
+`public/screens/` のPNGはJupyterLabのターミナルでJulia 1.12.6、R 4.6.1、Quarto 1.7.33を実行して撮影したものです。JIT入門では新しいJuliaで `mean_rt` を定義してから小数の例、型を変える例の順に実行し、Rは別のコンソールで撮影します。時間やコンパイルの割合は毎回変わるので、撮り直したら本文と代替テキストも合わせます。型安定性とJITでは `late` と `delay` を本文の順に定義し、`@code_warntype` の出力は入力から次の `julia>` までを撮影します。多重ディスパッチ入門では新しいJuliaで数どうしの `gap` だけを定義してから、片方が配列の2つの定義と計算結果を撮影します。配列の共有とコピーは例ごとに `rt` を初期化し、表の例は配布用の `rt_data.csv` を読み込みます。HTMLレポート実習の2枚は、展開したZIPのフォルダで手順を実行して撮影します。反応時間の研究実習や入門レッスンの実行画面を差し替えるときは配布CSVと `src/study/rt-study.jl`、`src/study/rt-study.R` だけを同じ作業フォルダに置きます。レッスンのコードは1行ずつ対話画面で実行し、入力待ちの印と結果が見える状態でターミナルだけを撮影します。ユーザー名、ファイルの絶対パス、履歴、通知が写っていないことを確認してください。
+
+`src/data/consoleScreens.js` に原寸と代替テキストを登録し、レッスンの `screen` で指定します。Rの比較欄には `rNote` と、入力用の `rCode` を用意します。研究実習の発展例は `src/study/paired.js` の2通りです。`npm run check -- chapters` で研究実習のJuliaと、RscriptがあればRの出力も照合します。PNGの内容は画像を開き、表示された値と対応するコードを目視で照合してください。
 
 ### キーボード操作・拡大表示の確認
 

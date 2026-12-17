@@ -4,6 +4,10 @@ export default {
   id: "first-data-analysis",
   title: "データ解析に挑戦",
   tag: "反応時間データを分析する",
+  reflection: {
+    question: "5回の平均が519.6ミリ秒だと分かりました。毎回ほぼ同じ速さだったと言えますか？",
+    answer: "平均だけでは分かりません。`std(rt)` で標準偏差を求め、`minimum(rt)` と `maximum(rt)` で最短と最長も確かめます。",
+  },
   pages: [
     {
       t: "総しあげ:反応時間の分析",

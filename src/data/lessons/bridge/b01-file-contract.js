@@ -4,6 +4,10 @@ export default {
   id: "cross-language-contract",
   title: "R・Stanへ渡すデータの契約",
   tag: "言語をつなぐ前に、列・欠損・版を決める",
+  reflection: {
+    question: "参加者IDの `001` が別の言語で `1` と読まれました。受け渡しをどう直しますか？",
+    answer: "ID列を文字列として読むと決め、読み込み時に型を指定します。書き出す前と読み戻した後に、先頭のゼロを含むIDが一致するかを調べます。",
+  },
   pages: [
     {
       t: "RとJuliaで同じ表を読むために",

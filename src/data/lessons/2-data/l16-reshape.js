@@ -5,12 +5,18 @@ export default {
   id: "reshape-import",
   title: "データの整形・保存・再利用",
   tag: "縦横変換からCSV・Arrow・JLD2へ",
+  reflection: {
+    question: "同じ人の一致条件に2試行あります。1人1行、条件ごとに1列の表にする前に何を決めますか？",
+    answer: "1つの欄に何を入れるかを決めます。平均が目的なら、参加者と条件ごとに平均を求めてから `unstack` します。各試行を残すなら、試行を区別する列も必要です。",
+  },
   pages: [
     {
       t: "「横持ち」と「縦持ち」",
       b: [
-        "このレッスンでは、表の形を変える（縦横変換）こと、複数の表を積み重ねること、分析データを目的に応じた形式で保存・再利用することを学びます。",
-        "SPSSでよく見る「1行=1人、条件ごとに列が並ぶ」形を横持ち(ワイド)、「1行=1観測」の形を縦持ち(ロング)と呼びます。統計モデルの多くは縦持ちを要求するので、行き来できることが大切です。",
+        "参加者ごとに「不一致 − 一致」を計算したいとき、2つの平均が同じ行にあると便利です。まず2人分の小さな表を縦に並べ替えて、もう一度1人1行に戻してみます。",
+        "最初の4ページで表の並べ替えと連結を試せます。続いて、表を保存し、読み直したときにも同じ値が残るかを確認します。",
+        "この章から実行する場合は、Juliaの対話画面で `]` を押し、`pkg>` で `add DataFrames CSV` を実行します。追加が終わったら、空の入力欄でBackspaceを押して `julia>` に戻ります。",
+        "1人1行で条件ごとに列が並ぶ形を「横持ち」、1人の結果が条件ごとに別の行になる形を「縦持ち」と呼びます。",
       ],
       fig: {
         src: "figures/wide-to-long-reshape.svg",
@@ -20,6 +26,7 @@ export default {
     },
     {
       t: "stack: 横→縦",
+      rNote: "Rの `tidyr::pivot_longer(wide, c(cong, incong), names_to = \"variable\")` に対応します。行の順番が違うことがあるので、IDと条件の組をそろえて値を比べましょう。",
       b: ["1人1行の横持ち表を、`stack` で縦持ちに変換します。縦にしたい列(条件の列)を指定します。"],
       code: `using DataFrames
 wide = DataFrame(id = ["P01", "P02"], cong = [520.4, 550.9], incong = [580.9, 610.6])
@@ -40,6 +47,7 @@ println(long)`,
     },
     {
       t: "unstack: 縦→横",
+      rNote: "Rの `tidyr::pivot_wider(long, names_from = variable, values_from = value)` に対応します。同じIDと条件の組が複数行あるなら、平均にするか、試行番号も残すかを先に決めます。",
       b: ["逆方向は `unstack` です。「どの列を行に、どの列を新しい列名に、どの列を中身にするか」を順に指定します。"],
       code: `println(unstack(long, :id, :variable, :value))`,
       out: `2×3 DataFrame
@@ -86,7 +94,7 @@ println(vcat(d1, d2))`,
     {
       t: "CSVは共有しやすいが、型や順序の設計図(schema)を持たない",
       b: [
-        "CSVは人間がそのまま読めて、ほぼすべてのソフトで開ける共有の基本形式です。一方で、文字列・日付・条件区分(カテゴリ)・欠損をどの型として読むか、条件の並び順や単位まではCSV自体に記録されません。列の説明表(data dictionary)と読みこみコードをセットで残しましょう(下の例で使う `CategoricalArrays` は `] add CategoricalArrays` で入ります)。",
+        "CSVは人間がそのまま読めて、ほぼすべてのソフトで開ける共有の基本形式です。一方で、文字列・日付・条件区分(カテゴリ)・欠損をどの型として読むか、条件の並び順や単位まではCSV自体に記録されません。列の説明表(data dictionary)と読みこみコードをセットで残しましょう(下の例で使う `CategoricalArrays` は `pkg>` で `add CategoricalArrays` で入ります)。",
       ],
       code: `using CSV, DataFrames, CategoricalArrays, Dates
 
@@ -112,7 +120,7 @@ println((condition_type = string(eltype(csv_data.condition)),
     {
       t: "Arrowは表を他言語へ型つきで渡す",
       b: [
-        "Arrow(アロー)は列単位で型情報を保持できる共通形式で、Julia・R・Pythonの間で大きな表を受け渡すのに向いています(`] add Arrow` で入ります)。`Arrow.write` で保存し、`DataFrame(Arrow.Table(...))` で表として読み戻せます。",
+        "Arrow(アロー)は列単位で型情報を保持できる共通形式で、Julia・R・Pythonの間で大きな表を受け渡すのに向いています(`pkg>` で `add Arrow` で入ります)。`Arrow.write` で保存し、`DataFrame(Arrow.Table(...))` で表として読み戻せます。",
       ],
       code: `using Arrow
 Arrow.write("analysis.arrow", analysis_data)
@@ -130,7 +138,7 @@ println((condition_type = string(eltype(arrow_data.condition)),
     {
       t: "JLD2はJuliaの複数オブジェクトを名前つきでまとめる",
       b: [
-        "Rの `.RData` のように「Juliaの複数のデータをまとめて保存し、そのまま戻したい」ときは `JLD2` パッケージ(`] add JLD2`)が便利です。表(`DataFrame`)だけでなく、配列、名前つきタプル `(a = 1, b = 2)`、文字列、分析設定などを名前つきで1ファイルにまとめられます。",
+        "Rの `.RData` のように「Juliaの複数のデータをまとめて保存し、そのまま戻したい」ときは `JLD2` パッケージ(`pkg>` で `add JLD2`)が便利です。表(`DataFrame`)だけでなく、配列、名前つきタプル `(a = 1, b = 2)`、文字列、分析設定などを名前つきで1ファイルにまとめられます。",
       ],
       code: `using JLD2
 formula_text = "rt ~ condition"

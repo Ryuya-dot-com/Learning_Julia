@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="424" viewBox="0 0 600 424" role="img" aria-labelledby="title desc">
+  <title id="title">換算した結果はどこに入る？</title>
+  <desc id="desc">初めは rt と work が同じ配列を指す。等号だけの場合、work が新しい配列を指す。ドットを付けると、両方が指す配列の中身が変わる。</desc>
+  <g font-family="'Hiragino Sans','Yu Gothic',sans-serif" fill="#2a2733">
+    <rect width="600" height="424" rx="16" fill="white"/>
+    <g font-size="22" font-weight="600">
+      <text x="20" y="35">新しい配列に名前をつける</text>
+      <text x="20" y="260">共有している配列を書き換える</text>
+    </g>
+    <path d="M19 220 H581" stroke="#e4dfe8" stroke-width="2"/>
+    <g font-family="Menlo,monospace" font-size="24" fill="#65408b">
+      <text x="20" y="74">work <tspan font-weight="bold">=</tspan> work ./ 1000</text>
+      <text x="20" y="299">work <tspan font-weight="bold">.=</tspan> work ./ 1000</text>
+    </g>
+    <g fill="#65408b">
+      <rect x="20" y="92" width="98" height="48" rx="10"/>
+      <rect x="20" y="153" width="98" height="48" rx="10"/>
+      <rect x="20" y="317" width="98" height="40" rx="10"/>
+      <rect x="20" y="369" width="98" height="40" rx="10"/>
+    </g>
+    <g font-family="Menlo,monospace" font-size="23" text-anchor="middle" fill="white">
+      <text x="69" y="124">rt</text><text x="69" y="185">work</text>
+      <text x="69" y="345">rt</text><text x="69" y="397">work</text>
+    </g>
+    <path d="M126 116 H198 m-9 -8 9 8 -9 8 M126 177 H198 m-9 -8 9 8 -9 8 M126 337 H156 V389 H126 M156 363 H198 m-9 -8 9 8 -9 8"
+      stroke="#6f657b" stroke-width="3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+    <rect x="207" y="92" width="373" height="48" rx="10" fill="#f2edf8"/>
+    <g fill="#e1f5ee">
+      <rect x="207" y="153" width="373" height="48" rx="10"/>
+      <rect x="207" y="336" width="373" height="54" rx="10"/>
+    </g>
+    <g font-size="23" fill="#185843">
+      <g font-family="Menlo,monospace">
+        <text x="218" y="124" fill="#59376b">[500.0, 520.0]</text>
+        <text x="218" y="185">[0.5, 0.52]</text>
+        <text x="218" y="371">[0.5, 0.52]</text>
+      </g>
+      <text x="452" y="124" fill="#59376b">ミリ秒</text>
+      <text x="452" y="185">秒</text>
+      <text x="452" y="371">秒</text>
+    </g>
+  </g>
+</svg>

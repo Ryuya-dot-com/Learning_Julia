@@ -1584,7 +1584,7 @@ function gen_workflow_revise_test_loop()
         yticks = [0.0, 50.0, 100.0, 150.0],
         xlabel = "関数を修正して試した回数",
         ylabel = "累積待ち時間 (秒)",
-        title = "TTFX対策：Revise常駐なら2回目以降は一瞬",
+        title = "起動を繰り返すときの待ち時間（仮の例）",
     )
     ks = collect(1:10)
     t_restart = [14.2 * k for k in ks]
@@ -1606,7 +1606,7 @@ function gen_workflow_revise_test_loop()
 
     # 上段ボックス: Stage 1 日常開発ループ
     println(io, """  <rect x="$(f1(rx0))" y="$(f1(ry0))" width="$(f1(rw))" height="98" rx="10" fill="#EAF6E6" stroke="$C_GREEN" stroke-width="1.6"/>""")
-    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 22))" fill="#2B7A1E" font-size="11.5" font-weight="700" font-family="$FONT_JP">① 日常の試行錯誤（常駐REPL・ミリ秒応答）</text>""")
+    println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 22))" fill="#2B7A1E" font-size="11.5" font-weight="700" font-family="$FONT_JP">① 日常の試行錯誤（同じREPLで実行）</text>""")
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 44))" fill="$C_INK" font-size="10.5" font-family="$FONT_MONO">using Revise; includet("src/analysis.jl")</text>""")
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 64))" fill="$C_INK" font-size="10.5" font-family="$FONT_JP">・保存と同時に差分だけ再コンパイル</text>""")
     println(io, """  <text x="$(f1(rx0 + 14))" y="$(f1(ry0 + 82))" fill="$C_INK" font-size="10.5" font-family="$FONT_JP">・@testset と @btime f(\$x) で境界と速度を即検算</text>""")
@@ -4962,6 +4962,153 @@ function gen_extra_isbits_memory_macro_ast()
     write_svg("extra-isbits-memory-macro-ast.svg", String(take!(io)))
 end
 
+# 補講24の観測平均を、掲載例と同じ二階差分の罰則で平滑化する。
+function gen_gamm_smoothing()
+    averages = CSV.read(joinpath(ROOT, "public", "data", "gamm-grid.csv"), DataFrame).raw_a
+    unit = Matrix{Float64}(I, length(averages), length(averages))
+    D = diff(diff(unit, dims = 1), dims = 1)
+    io = IOBuffer()
+    println(io, """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 300" role="img" aria-labelledby="title desc">
+  <title id="title">条件Aの観測平均と二階差分による平滑化</title>
+  <desc id="desc">薄い折れ線は各試行の平均値。λを10から10000に上げると細かな波が減り、序盤の急な低下も緩やかになる。</desc>
+  <rect width="440" height="300" fill="#fff"/>
+  <g fill="#2a2733" font-family="system-ui,sans-serif" font-size="15">
+    <text x="12" y="25" font-weight="bold">条件Aの反応時間（ms）</text>
+    <path d="M14 51h24" stroke="#9d9da9" stroke-width="2"/><text x="45" y="56">λ = 0</text>
+    <path d="M126 51h24" stroke="#116962" stroke-width="3"/><text x="157" y="56">λ = 10</text>
+    <path d="M255 51h24" stroke="#a3401d" stroke-width="3" stroke-dasharray="6 3"/><text x="286" y="56">λ = 10,000</text>""")
+    x(i) = round(52 + (i - 1) * 368 / 59, digits = 2)
+    y(z) = round(245 - (z - 460) * 0.85, digits = 2)
+    for h in 460:40:660
+        println(io, """    <path d="M52 $(y(h))h368" stroke="#dedad4"/><text x="44" y="$(y(h) + 5)" text-anchor="end">$h</text>""")
+    end
+    for i in [1, 10, 20, 30, 40, 50, 60]
+        println(io, """    <text x="$(x(i))" y="266" text-anchor="middle">$i</text>""")
+    end
+    for (λ, c, w, dash) in [(0, "#9d9da9", 1.5, "none"), (10, "#116962", 3, "none"), (10000, "#a3401d", 3, "6 3")]
+        vals = (unit + λ * D' * D) \ averages
+        pts = join(["$(x(i)),$(y(v))" for (i,v) in enumerate(vals)], " ")
+        println(io, """    <polyline fill="none" stroke="$c" stroke-width="$w" stroke-linejoin="round" stroke-dasharray="$dash" points="$pts"/>""")
+    end
+    println(io, """    <text x="236" y="291" text-anchor="middle">試行番号</text>
+  </g>
+</svg>""")
+    write_svg("gamm-smoothing.svg", String(take!(io)))
+end
+
+function gen_eye_figures()
+    table(name) = CSV.read(joinpath(ROOT, "public", "data", name * ".csv"), DataFrame)
+    colors = ("#08685e", "#9f411c")
+    function start(h, title)
+        io = IOBuffer()
+        print(io, svg_header(440, h, title))
+        println(io, """<g font-family="system-ui,sans-serif" fill="#192e41" font-size="16">
+        <text x="16" y="26" font-weight="bold">$title</text>""")
+        return io
+    end
+    function finish(io, name)
+        println(io, "</g></svg>")
+        write_svg(name * ".svg", String(take!(io)))
+    end
+
+    eye = table("gaze-pupil")
+    events = groupby(eye, [:id, :trial], sort = true)
+    io = start(196, "りんごの領域に視線が入った点")
+    for (i, g) in enumerate(events)
+        y = 51 + 44 * (i-1)
+        println(io, """<text x="14" y="$(y+23)">$(first(g.trial))</text>""")
+        for (j, r) in enumerate(eachrow(g[500 .<= g.time_ms .< 1000, :]))
+            x = 36 + 39 * (j-1)
+            v = coalesce(r.target, "?")
+            bg = v == 1 ? colors[i] : v == 0 ? "#e5ebed" : "#fff"
+            fg = v == 1 ? "#fff" : "#203c48"
+            println(io, """<rect x="$x" y="$y" width="34" height="35" rx="4" fill="$bg" stroke="#9daab6"/>
+            <text x="$(x+17)" y="$(y+23)" fill="$fg" text-anchor="middle">$v</text>""")
+            i == 1 && j in (1,5,10) && println(io, """<text x="$(x+17)" y="151" text-anchor="middle">$(r.time_ms)</text>""")
+        end
+    end
+    println(io, """<text x="16" y="180">1 領域内　0 領域外　? 欠測　　時刻（ms）</text>""")
+    finish(io, "eye-samples")
+
+    io = start(212, "初回通過と再読の注視時間（ms）")
+    for (i, label) in enumerate(["初回通過", "再読", "合計"])
+        println(io, """<text x="$(156+110*(i-1))" y="62" text-anchor="middle">$label</text>""")
+    end
+    for (i,(firstpass, later)) in enumerate([(320,100), (0,180), (240,0)])
+        y = 95 + 45*(i-1)
+        println(io, """<text x="18" y="$y">$(i)人目</text>""")
+        for (j,v) in enumerate([firstpass, later, firstpass+later])
+            x = 156 + 110*(j-1)
+            bg = v == 0 ? "#f0f1f3" : j == 1 ? "#d7f0eb" : j == 2 ? "#fee8d9" : "#efe8f5"
+            label = v == 0 ? (j == 1 ? "飛ばした" : "なし") : string(v)
+            println(io, """<rect x="$(x-49)" y="$(y-24)" width="98" height="37" rx="4" fill="$bg"/>
+            <text x="$x" y="$y" text-anchor="middle">$label</text>""")
+        end
+    end
+    finish(io, "reading-times")
+
+    # 円は記録のある点。欠測をまたいで線を引かない。
+    io = start(374, "瞳孔径と基準からの変化（mm）")
+    x(t) = f1(60 + 350 * (t + 200) / 2200)
+    for (panel, lo) in enumerate((3.1, -0.1))
+        y0 = 157 + 145 * (panel-1)
+        y = v -> f1(y0 - 173 * (v - lo))
+        label = panel == 1 ? "直径" : "変化量"
+        println(io, """<text x="12" y="$(y0-107)">$label</text>""")
+        for v in (panel == 1 ? [3.2,3.4,3.6] : [0.0,0.2,0.4])
+            println(io, """<path d="M60 $(y(v))H410" stroke="#cfdbe0"/>
+            <text x="49" y="$(y(v))" dy="5" text-anchor="end">$v</text>""")
+        end
+        for (i,g) in enumerate(events)
+            base = panel == 1 ? 0 : mean(g.pupil_mm[g.time_ms .< 0])
+            for r in eachrow(g)
+                ismissing(r.pupil_mm) && continue
+                println(io, """<circle cx="$(x(r.time_ms))" cy="$(y(r.pupil_mm-base))" r="2.8" fill="$(colors[i])"/>""")
+            end
+        end
+        for t in [0, 500, 1000, 1500, 2000]
+            println(io, """<text x="$(x(t))" y="$(y0+17)" text-anchor="middle">$t</text>""")
+        end
+    end
+    println(io, """<text x="20" y="355" fill="$(colors[1])">● A</text><text x="90" y="355" fill="$(colors[2])">● B</text><text x="195" y="355">語の開始からの時間（ms）</text>""")
+    finish(io, "pupil-baseline")
+
+    for name in ["visual-world", "pupil-gamm"]
+        g = table(name)
+        world = name == "visual-world"
+        io = start(294, world ? "対象に視線が向く予測確率（%）" : "瞳孔径の変化量の差　B − A（mm）")
+        xs = f1.(62 .+ g.ms .* (345/2000))
+        yy = v -> f1(world ? 228 - 2*v : 202 - 1500*v)
+        points(vals) = join(["$u,$(yy(v))" for (u,v) in zip(xs,vals)], " ")
+        for tick in (world ? [0,20,40,60,80] : [0.0,0.02,0.04,0.06,0.08])
+            stroke = tick == 0 ? "#6b7885" : "#d6dfe3"
+            println(io, """<path d="M62 $(yy(tick))H407" stroke="$stroke"/>
+            <text x="54" y="$(yy(tick))" dy="5" text-anchor="end">$tick</text>""")
+        end
+        for j in findall(g.ms .% 500 .== 0)
+            println(io, """<text x="$(xs[j])" y="251" text-anchor="middle">$(g.ms[j])</text>""")
+        end
+        if world
+            for (v,col,dash) in [(g.eta_a, colors[1], "none"),(g.eta_b,colors[2],"7 4")]
+                println(io, """<polyline points="$(points(100 ./ (1 .+ exp.(-v))))" fill="none" stroke="$col" stroke-width="3.2" stroke-dasharray="$dash"/>""")
+            end
+            println(io, """<text x="16" y="52" fill="$(colors[1])">A 実線</text><text x="100" y="52" fill="$(colors[2])">B 破線</text>""")
+        else
+            gap = g.b .- g.a
+            lo = points(gap .- 1.96 .* g.se)
+            hi = join(reverse(split(points(gap .+ 1.96 .* g.se))), " ")
+            mark = xs[only(findall(==(1100), g.ms))]
+            println(io, """<polygon points="$lo $hi" fill="#d9e7f7"/>
+            <path d="M$mark 56V225" stroke="#7c4d28" stroke-dasharray="4 4"/>
+            <text x="$mark" y="48" text-anchor="middle">1,100 ms</text>
+            <polyline points="$(points(gap))" fill="none" stroke="#265e8c" stroke-width="3"/>""")
+        end
+        println(io, """<text x="225" y="281" text-anchor="middle">語の開始からの時間（ms）</text>""")
+        finish(io, name)
+    end
+end
+
+gen_eye_figures()
 gen_exploratory_figures()
 gen_normal_cdf_ccdf()
 gen_makie_figures()
@@ -5034,4 +5181,5 @@ gen_text_log_normalization_pipeline()
 gen_batch_csv_audit_roundtrip()
 gen_extra_multiple_dispatch_composability()
 gen_extra_isbits_memory_macro_ast()
+gen_gamm_smoothing()
 println("ALL_LESSON_FIGURES_OK")

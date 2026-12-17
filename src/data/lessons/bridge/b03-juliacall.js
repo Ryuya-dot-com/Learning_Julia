@@ -1,144 +1,187 @@
-// R・Stan連携3: RからJuliaを呼ぶ
-// 事実確認(2026-09-04): JuliaCall公式README・julia_setup reference。
+// 連携3　RからJuliaへ
 export default {
   id: "r-to-julia",
-  title: "JuliaCallでRからJuliaを呼ぶ",
-  tag: "Rの解析経路から、Juliaの関数だけを利用する",
+  title: "RからJuliaを呼んで結果を受け取る",
+  tag: "JuliaConnectoRで反応時間の差を計算し、Rで確かめる",
+  reflection: {
+    question: "RとJuliaで計算結果が違ったら、どこから確認しますか？",
+    answer: "両方で同じ試行を使ったか、参加者の並び順と引き算の向きが同じかを確かめます。次に、欠損の位置や型、丸める前の値を比べます。",
+  },
   pages: [
     {
-      t: "入口を使う側の言語に合わせる",
+      t: "いつものRから、計算の一部をJuliaに頼む",
       b: [
-        "研究室の正式な解析スクリプトがRにあり、一部のシミュレーションやJuliaパッケージだけを使いたい場合は、RからJuliaを呼ぶ方が自然です。R利用者にJulia側の実行スクリプトまで管理させず、Rの経路を入口として保てます。",
-        "JuliaCallはRプロセスへJuliaを組み込みます。JuliaからRを呼ぶRCallと向きが逆です。一つの処理で両方向の呼び出しを重ねる構成は避け、どちらが全体を進める入口か一つに決めます。",
-        "JuliaCallを使うにはPCにRとJuliaが必要です。まずRからJuliaで小さな計算を実行し、値と型を確認しましょう。配布例の `Rscript` はファイルを受け渡す方式なので、JuliaCallの接続はこの章の手順に沿って試します。",
+        "RでCSVを読み込んだあと、Juliaに書いた関数を使い、その答えをRの `mean()` で平均できるでしょうか。3人の反応時間を使って、Rから値を渡し、Juliaの答えをRに戻してみましょう。",
+        "**Rで準備**　参加者ごとに、文字の意味とインクの色が一致するときと、不一致のときの平均反応時間を求めます。",
+        "**Juliaで計算**　Rから2列を受け取り、同じ参加者の中で「不一致 − 一致」を計算します。**Rで確認**　3人分の差を受け取り、Rの引き算と一致するか調べます。",
+        "この画面では実行例を読めます。手元で動かすにはRとJuliaの両方が必要です。RStudioのコンソールでも試せます。Rのパッケージ `JuliaConnectoR` を使い、まず短い計算で接続を確認しましょう。",
+        "反応時間の研究実習で `Rscript` を使う例は、Rだけで計算が完結します。ここでは、Rから同じPC上のJuliaを起動して関数を呼びます。",
+      ],
+      download: { path: "templates/r-to-julia.zip", label: "RからJuliaを呼ぶ実習一式を保存（ZIP）" },
+    },
+    {
+      t: "Rのコンソールで準備する",
+      b: [
+        "ZIPを展開して、新しいRセッションを開きます。RStudioでは「Session → Set Working Directory → Choose Directory」で `run.R` があるフォルダを選びます。",
+        "以降、入力先はRのコンソールです。`>` は入力待ちの印です。まず `file.exists(\"run.R\")` が `TRUE` になるか確かめます。`FALSE` なら `getwd()` と `list.files()` でフォルダとファイル名を確認してください。",
+        "初回だけ、インターネットに接続して次の1行を実行します。パッケージ名の末尾は大文字の `R` です。",
+      ],
+      lang: "R",
+      code: `install.packages("JuliaConnectoR")`,
+      a: [
+        "すでに導入済みなら次へ進みます。Juliaをまだインストールしていない方は「Juliaを手元に入れる」で準備しましょう。",
       ],
     },
     {
-      t: "R sessionごとにJuliaを初期化する",
+      t: "RからJuliaに3つの数を渡す",
       b: [
-        "R側でJuliaCallを導入し、`julia_setup()`を実行します。これは自動変換や表示方法を準備するため、新しいR sessionごとに必要です。PATH上のJuliaを使うか、JULIA_HOMEで使用するJuliaの場所を明示します。",
-        "JuliaCallの公式資料は、対応対象としてJuliaの安定版・LTSを挙げています。教材の例を研究へ移すときは、実際に検証したR、Julia、JuliaCallの版を固定します。",
+        "まずは `1 + 2 + 3` を試しましょう。`source` はファイルに書いたRのコードを実行します。`connect.R` はパッケージを読み込み、配布した設定ファイルを使ってJuliaに接続します。初回は準備に時間がかかることがあります。",
+        "`juliaSetupOk()` は接続できれば `TRUE` を返します。`juliaCall` の最初の引数はJuliaの関数名、次が渡す値です。ここでは `sum` にRの数値ベクトルを渡します。",
       ],
-      code: `install.packages("JuliaCall")  # 導入時に一度だけ
-
-library(JuliaCall)
-julia <- julia_setup()
-
-julia_eval("VERSION")
-R.version.string
-packageVersion("JuliaCall")`,
+      lang: "R", screen: "connect",
+      code: `source("connect.R")
+juliaSetupOk()
+juliaCall("sum", c(1, 2, 3))`,
+      out: `[1] TRUE
+[1] 6`,
+      a: [
+        "`[1] 6` が出れば、Juliaの合計がRに戻りました。入力待ちの印は引き続きRの `>` です。このまま次の例へ進みます。",
+        "Juliaが見つからない場合はRで `Sys.which(\"julia\")` を確認します。空の場合は、Juliaの対話画面で `Sys.BINDIR` を調べ、その場所をRの `JULIA_BINDIR` に指定します。書き方はZIP内のREADMEにあります。",
+      ],
     },
     {
-      t: "最初は引数と返り値が単純な関数で試す",
+      t: "Juliaの関数が受け取る2列を読む",
       b: [
-        "`julia_call`へJulia関数名と引数を渡すと、結果がRへ変換されます。まず数値Vectorを受け取り、数値や短いNamedTupleを返す純粋な関数で境界を試します。fileを更新したりglobal変数へ依存したりする関数から始めません。",
+        "`rt.jl` をテキストエディタで開きます。次はファイルにあるJuliaの関数です。ここでは読むだけで、Rのコンソールには貼り付けません。",
+        "`cong` は一致、`incong` は不一致の平均反応時間です。単位はミリ秒です。どちらもP01、P02、P03の順に並べます。",
       ],
+      code: `function rt_gaps(cong, incong)
+    length(cong) == length(incong) || error("参加者の数が一致しません")
+    return incong .- cong
+end`,
+      a: [
+        "`length` で長さを調べ、違っていれば計算を止めます。`.-` は対応する要素どうしの引き算です。Rのベクトルで書くと `incong - cong` です。",
+        "長さが同じでも、片方だけ並べ替えると別の人の値を引いてしまいます。Rで同じ表の2列を取り出すと参加者の順番をそろえられます。",
+      ],
+    },
+    {
+      t: "Juliaから戻った差をRで平均する",
+      b: [
+        "正解した試行だけで計算した2列です。P01の差は `560.40 − 505.35` です。いくつになるか予想してみましょう。",
+        "Rで `normalizePath` を使ってファイルの場所を求め、Juliaの `include` に渡して `rt.jl` を読み込みます。次に `rt_gaps` に2列を渡します。戻ってきた値をRの変数 `gaps` に入れます。",
+      ],
+      lang: "R", screen: "gaps",
+      code: `juliaCall("include", normalizePath("rt.jl"))
+cong <- c(505.35, 525.90, 479.80)
+incong <- c(560.40, 606.55, 584.35)
+gaps <- juliaCall("rt_gaps", cong, incong)
+round(gaps, 2)
+round(mean(gaps), 2)`,
+      out: `[1]  55.05  80.65 104.55
+[1] 80.08`,
+      a: [
+        "最初の数がP01の55.05ミリ秒です。最後の2行はRの関数です。`mean(gaps)` は丸める前の3人分の差を平均し、`round` が表示用に小数第2位まで丸めます。",
+        "`isTRUE(all.equal(gaps, incong - cong))` をRで実行してみましょう。`TRUE` なら、ごく小さな計算誤差を考慮した上でRの引き算と一致しています。",
+      ],
+    },
+    {
+      t: "CSVから正解のみと全試行をまとめて計算する",
+      b: [
+        "今度は `rt_data.csv` の12行から始めます。1行は1試行です。`run.R` は接続の準備と関数の読み込みも行うので、新しいRセッションでも同じフォルダから実行できます。",
+        "Rの `tapply` が参加者と条件の組ごとに平均を求めます。次にJuliaで参加者ごとの差を計算し、Rの結果と照合します。表の最後の列 `paired` はその差の平均です。",
+      ],
+      lang: "R", screen: "run",
+      code: `source("run.R")
+round(results[, "paired"], 2)`,
+      out: `         n   P01   P02    P03 paired
+correct 10 55.05 80.65 104.55  80.08
+all     12 75.50 80.65  91.80  82.65
+correct     all
+  80.08   82.65`,
+      a: [
+        "`correct` は正解のみ、`all` は誤答も含む全試行です。`n` は試行数です。人数はどちらも3人です。P02は全問正解なので差が変わりません。",
+        "どちらの行も、1人ずつ同じ重みで平均しています。`results[, \"paired\"]` はRで全行の `paired` 列を取り出す書き方です。この結果をQuartoのHTMLレポートとも比べてみましょう。",
+      ],
+      reportGuide: true,
+    },
+    {
+      t: "欠損の位置を確かめて接続を閉じる",
+      b: [
+        "型変換で欠損が消えていないかを確かめます。Juliaの `identity` は渡された値をそのまま返す関数です。2番目だけ欠損の短いベクトルを往復させてみましょう。",
+      ],
+      lang: "R",
+      code: `x <- c(10, NA_real_, 30)
+back <- juliaCall("identity", x)
+back
+identical(is.na(x), is.na(back))
+stopJulia()`,
+      out: `[1] 10 NA 30
+[1] TRUE`,
+      a: [
+        "2番目に `NA` が残りました。`run.R` では欠損があると計算を止めます。実際の研究では、どの試行を除くかを先に決めましょう。カテゴリを表す `factor` では水準の順序も確認します。",
+        "`stopJulia()` はJuliaとの接続を閉じます。Rに受け取った `results` は引き続き使えます。再接続するときは `source(\"connect.R\")` から始めます。",
+        "小さな表では、計算よりJuliaの起動やデータの受け渡しに時間がかかることがあります。接続後も、初めて渡す型に合わせてJuliaがJITコンパイルする場合があります。",
+        "1回だけの分析なら、新しいRで `system.time(source(\"run.R\"))` を試し、接続やRでの検算も含めて測ります。繰り返す場合は、接続を閉じる前に `system.time(compare_rt(df, ids))` を数回試します。両者は測る範囲が違うため、時間の差をすべてコンパイルのせいにはできません。",
+      ],
+    },
+    {
+      t: "JuliaCallを使っている研究室では",
+      optional: true,
+      b: [
+        "`JuliaCall` と `JuliaConnectoR` は別のRパッケージです。ここからは、すでにJuliaCallを使っている人向けの読み替えです。実習のZIPはJuliaConnectoR用です。",
+        "JuliaCallはRのプロセス内でJuliaを動かします。準備済みの新しいRセッションで、`julia_setup()` を一度実行します。関数を呼ぶときは下線のある `julia_call`、Juliaの式を実行するときは `julia_eval` です。",
+      ],
+      lang: "R",
       code: `library(JuliaCall)
-julia <- julia_setup()
-
-julia_command("range_summary(x) = (minimum = minimum(x), maximum = maximum(x))")
-result <- julia_call("range_summary", c(4, 8, 15, 16, 23, 42))
-
-result$minimum
-result$maximum`,
-      out: `[1] 4
-[1] 42`,
+julia_setup()
+julia_eval("string(VERSION)")
+julia_call("sum", c(1, 2, 3))`,
       fig: {
         src: "figures/juliacall-r-entry-workflow.svg",
-        alt: "Rを解析の入口に保ったまま JuliaCall（julia_setup・julia_call）で高速関数だけを呼ぶ構成図",
-        cap: "Rスクリプトを全体の入口に保ち、julia_setup() と Pkg.activate で固定した環境から計算ボトルネックの純粋関数だけを julia_call で呼び出す。",
+        alt: "JuliaCallでRからJuliaの関数を呼び、計算結果をRで受け取る順序",
+        cap: "JuliaCallで研究用の環境を選ぶ例です。フォルダ名は `julia_assign` で値として渡し、Juliaの `Pkg.activate` で環境を選びます。",
       },
-    },
-    {
-      t: "研究用関数はJulia fileに置く",
-      b: [
-        "長いJulia codeをR文字列へ埋め込まず、Julia側のsrc fileに関数として保存します。R側はprojectを有効化し、そのfileをincludeして、公開した関数だけを呼びます。",
-        "project pathを利用者入力から組み立てる場合、Julia code文字列へ直接連結しません。`julia_assign`で値として渡してからPkg.activateへ渡します。Manifest.tomlを共有し、必要なpackage版をR側の都合で変更しないようにします。",
-      ],
-      code: `project_dir <- normalizePath("julia", mustWork = TRUE)
-julia_assign("project_dir", project_dir)
-julia_command("using Pkg; Pkg.activate(project_dir); Pkg.instantiate()")
-julia_command("include(joinpath(project_dir, \"src\", \"analysis.jl\"))")
-
-result <- julia_call("summarize_trials", trial_vector)`,
       a: [
-        "Pkg.instantiateは環境準備の段階で行います。毎回の分析処理へ無条件に混ぜず、準備済み環境ではactivateと版確認だけにできます。",
-      ],
-    },
-    {
-      t: "型変換の境界を試験する",
-      b: [
-        "数値、文字列、真偽値、欠損、日付、カテゴリ、DataFrameは、RとJuliaで型体系が異なります。実データを渡す前に、代表値を含む小さなfixtureで往復を試します。特にRのNA、integerとdouble、factorの水準順序を確認します。",
-        "大きな表を引数として繰り返し渡すより、検証済みfileを一度読み込む関数にする方が境界は単純です。返り値も、巨大な内部objectではなく、列名を固定した結果表や保存先pathにします。",
-      ],
-    },
-    {
-      t: "一つのR sessionで初期化を繰り返さない",
-      b: [
-        "`julia_setup()`はR sessionの初めに一度実行し、同じJulia processを使います。行ごとや関数呼び出しごとにJuliaを初期化すると、起動費用が支配的になります。",
-        "高速化が目的なら、連携前後を含む実時間を測ります。Julia関数そのものが速くても、起動、変換、compileを含めると小さな処理ではRだけの方が短いことがあります。測定して差がなければ、言語を増やさない方が保守しやすくなります。",
-      ],
-    },
-    {
-      t: "失敗時に確認する順序を決める",
-      b: [
-        "Juliaが見つからない場合は、PATH、JULIA_HOME、julia_setupが選んだ実行fileを確認します。R更新後にRCall関連の初期化で失敗する場合、JuliaCallの`julia_setup(rebuild = TRUE)`が必要になることがあります。",
-        "次に、active project、Manifest、includeしたfile、関数名、引数型を確認します。最後に統計結果を点検します。環境の問題とmodelの問題を同時に追わないことが、最短の切り分けです。",
+        "RからJuliaを呼ぶ例と、JuliaからRを呼ぶ `RCall` の例では、最初に開く言語が異なります。手元のスクリプトのどちらを起点にしたいかで選びましょう。",
       ],
     },
   ],
   ex: [
     {
-      k: "choice",
-      afterPage: "入口を使う側の言語に合わせる",
-      q: "R中心の解析から一部のJulia関数だけを使う場合、全体のdriverとして自然なのはどれでしょう?",
-      opts: ["R scriptからJuliaCallで呼ぶ", "JuliaとRの双方が互いの関数をループ内で交互に呼び合う", "結果fileを両言語で上書きする"],
+      k: "choice", afterPage: "いつものRから、計算の一部をJuliaに頼む",
+      q: "Rでデータを読み、Juliaの関数で差を求め、いつものRの図に結果を使いたいとき、どんな順番にしますか？",
+      opts: ["RからJuliaを呼び、戻った数値をRで使う", "JuliaからRを起動し、Rから再びJuliaを起動して1行ずつ渡す", "図から数値を読み取って、両方の元データを上書きする"],
       ans: 0,
-      why: "正式な解析経路がRなら、RをdriverとしてJuliaの限定した関数を呼ぶと、入口と責任が一つに定まります。",
-      hint: "既存の正式な解析scriptを入口として保つ選択肢です。",
+      why: "Rでデータをそろえて必要な値をまとめて渡すと、Juliaが返した値をそのままRのコードで使えます。",
+      hint: "データを読み、最後に図を描くのはどちらの言語でしょうか。",
     },
     {
-      k: "fill",
-      afterPage: "R sessionごとにJuliaを初期化する",
-      q: "R sessionでJuliaCallの初期化を行う関数名を答えましょう。",
-      code: "julia <- 〔?〕()",
-      accept: ["julia_setup", "JuliaCall::julia_setup"],
-      show: "julia_setup",
-      why: "`julia_setup()`は自動型変換や表示を準備し、新しいR sessionごとに必要です。",
-      hint: "Juliaをsetupする、そのままの関数名です。",
+      k: "fill", afterPage: "RからJuliaに3つの数を渡す",
+      q: "JuliaConnectoRでJuliaの関数を呼び出します。Rの関数名を大文字と小文字に注意して入力してください。",
+      code: '〔?〕("sum", c(1, 2, 3))',
+      accept: ["juliaCall", "JuliaConnectoR::juliaCall"],
+      show: "juliaCall",
+      why: "`juliaCall` の最初の引数にJuliaの関数名を文字列で渡します。`juliaSetupOk` は接続の確認に使います。",
+      hint: "`julia` に「呼ぶ」を意味する英単語を続けます。後半の先頭が大文字です。",
       placeholder: "関数名",
     },
     {
-      k: "choice",
-      afterPage: "研究用関数はJulia fileに置く",
-      q: "project directoryをJuliaへ渡す方法として適切なのはどれでしょう?",
-      opts: ["julia_assignで値として渡し、Pkg.activateで使う", "エスケープせずに利用者入力をJulia code文字列へ直接連結して実行する", "毎回別のprojectを自動生成する"],
+      k: "choice", afterPage: "Juliaから戻った差をRで平均する",
+      q: "一致の列だけを反応時間の小さい順に並べ替えてから、Juliaで差を求めました。両列は同じ長さです。何を確かめますか？",
+      opts: ["同じ位置に同じ人の記録が並んでいるか", "どちらの列も小数第2位で丸めてから引き算したか", "両方の列を別々に並べ替えれば同じ人の記録になるか"],
       ans: 0,
-      why: "pathをcodeから分けて値として渡すと、引用符や意図しないcode実行の問題を避けられます。",
-      hint: "codeと値を分離する方法を選びます。",
+      why: "`.-` は同じ位置の数値を引きます。参加者のIDで対応をそろえてから、同じ表の2列を取り出します。",
+      hint: "1番目の値がどちらもP01のものか考えましょう。",
     },
     {
-      k: "tf",
-      afterPage: "失敗時に確認する順序を決める",
-      q: "RからJuliaを使う運用について、それぞれ正しいか判定しましょう。",
+      k: "tf", afterPage: "欠損の位置を確かめて接続を閉じる",
+      q: "RからJuliaを使うとき、次の読み方や操作は正しいでしょうか？",
       items: [
-        {
-          s: "Julia関数が高速なら、起動と型変換を含めても必ずRだけより速い",
-          a: false,
-          why: "小さな処理ではJuliaの初期化、compile、型変換の時間が大きくなります。経路全体を測ります。",
-        },
-        {
-          s: "長いJulia codeはR文字列へ埋め込まず、Julia fileの関数として管理する",
-          a: true,
-          why: "Julia側のProject、Manifest、src fileを独立して管理すると、試験と再利用ができます。",
-        },
-        {
-          s: "NAやfactorを含む小さなfixtureで、型変換を先に確認する",
-          a: true,
-          why: "言語間で表現が異なる値を先に試すと、実データでの変換事故を切り分けられます。",
-        },
+        { s: "Juliaの関数の実行時間だけを測れば、Rだけで行うときより全体が速くなったか判断できる", a: false, why: "最初の起動や、両言語の間で値を渡す時間もかかります。" },
+        { s: "`results` の `n` が10から12に変わっても、参加者はどちらも3人である", a: true, why: "`n` は試行数です。誤答を含めるとP01とP03の試行が1件ずつ増えます。" },
+        { s: "欠損のある列では、短い例でRに戻った値の長さと欠損の位置を確認する", a: true, why: "計算の前に、型変換や受け渡しで記録が変わっていないかを調べられます。" },
       ],
-      hint: "起動費用、codeの所有場所、型変換の三点を確認します。",
+      hint: "計算以外の時間、表の1行の意味、欠損の位置に注目します。",
     },
   ],
 };

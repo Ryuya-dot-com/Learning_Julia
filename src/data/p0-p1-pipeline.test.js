@@ -68,12 +68,12 @@ describe("P0〜P1の横断実行契約", () => {
     expect(roadmap).toContain("複数CSVからfit・予測診断・forward観測設計・監査済み出力");
   });
 
-  it("NB1とNB2が独立実行と実研究のhandoffを区別する", () => {
+  it("NB2は単独で開け、研究データを渡すときの保存と入力の確認もわかる", () => {
     const nb1 = read("public/notebooks/nb1-data.jl");
     const nb2 = read("public/notebooks/nb2-stats.jl");
-    expect(nb1).toContain("Notebook間の暗黙の変数ではなく");
-    expect(nb1).toContain("schemaと出力fileを受け渡し契約");
-    expect(nb2).toContain("NB1とは独立して再実行できる教材fixture");
-    expect(nb2).toContain("入力監査を省略してよいという意味ではありません");
+    expect(nb1).toContain("出力ファイルと一緒に、列名と型、1行の意味、入力元、処理の記録");
+    expect(nb1).toContain("保存先を指定し、ファイルから読み直します");
+    expect(nb2).toContain("NB1を実行していなくても始められます");
+    expect(nb2).toContain("入力元、列名と型、行数、各行を識別する番号に重複がないか");
   });
 });

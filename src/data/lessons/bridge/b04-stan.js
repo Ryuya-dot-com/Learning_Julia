@@ -4,6 +4,10 @@ export default {
   id: "julia-to-stan",
   title: "StanSampleでStanを呼ぶ",
   tag: "model・data・draws・診断を一組で残す",
+  reflection: {
+    question: "Stanで同じモデルを再実行できるように、推定結果と一緒に何を残しますか？",
+    answer: "モデルのコード、入力データの識別情報、乱数の種、チェーン数、ソフトウェアの版と実行設定を残します。再実行後には推定の診断結果も確認します。",
+  },
   pages: [
     {
       t: "Stanは別の推定engineである",

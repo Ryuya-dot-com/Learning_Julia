@@ -5,6 +5,10 @@ export default {
   id: "local-environment",
   title: "Juliaを手元に入れる",
   tag: "自分のPCで動かす準備",
+  reflection: {
+    question: "画面に `pkg>` と出ています。`1 + 2` を計算したいとき、最初に何をしますか？",
+    answer: "入力が空のままBackspaceを押して `julia>` に戻ります。それから `1 + 2` を入力します。`pkg>` はパッケージを管理する画面です。",
+  },
   pages: [
     {
       t: "自分のPCでJuliaを動かそう",
@@ -41,7 +45,10 @@ export default {
     },
     {
       t: "REPLで最初の一歩",
-      rNote: "ここはRのコンソールにあたる画面です。RStudioのRコンソールとJuliaの対話画面は、それぞれ別の言語を実行します。Juliaの例は `julia>` が見える画面で試します。",
+      screen: "start",
+      rCode: `R.version.string
+1 + 1`,
+      rNote: "ここはRのコンソールにあたる画面です。RStudioのRコンソールとJuliaの対話画面は、それぞれ別の言語を実行します。Juliaの例は `julia>` が見える画面で試します。下の実行例ではターミナルで `R --vanilla --quiet` を実行し、起動時のメッセージを省いています。",
       b: [
         "`julia>` と表示されている画面が REPL(レプル)です。この `julia>` のような「入力を待っていますよ」という印を、プロンプトと呼びます。「Juliaってなに?」で見た「1行打つとすぐ返ってくる電卓のような環境」が、いまあなたの手元にあります。",
       ],
@@ -53,6 +60,7 @@ export default {
     },
     {
       t: "パッケージを入れる",
+      screen: "pkg",
       rNote: "Rで `install.packages(\"readr\")` と `library(readr)` を使い分けるように、Juliaもパッケージの追加と読み込みを分けます。ここでは `pkg>` で `add Pluto` と入力して追加し、`julia>` に戻って `using Pluto` で読み込みます。",
       b: [
         "Juliaの機能を追加する道具が「パッケージ」です。演習ノート用の `Pluto` を例にします。対話画面だけで学ぶ方は、このページと次のページは読むだけで進めます。",
@@ -61,7 +69,8 @@ export default {
       code: "pkg> add Pluto",
       a: [
         "`pkg>` の文字は入力しません。追加が完了し、再び `pkg>` が表示されたら、入力欄が空の状態で Backspace（削除キー）を押すと `julia>` に戻ります。",
-        "これが、この先のレッスンで `CSV.jl` や `DataFrames.jl` を入れるときにも使う、基本の手順です。",
+        "`add Pluto` でパッケージを追加すると、`Precompiling` と出ることがあります。これは次の読み込みや実行を速くするための**事前コンパイル**です。準備したものは、Juliaを終了しても次回に使えることがあります。",
+        "次に `using Pluto` で、今開いているJuliaにパッケージを読み込みます。事前に準備できなかった処理は、使うときにコンパイルすることがあります。これが初回だけ待つ理由の一つです。実際の表示は、教材の検索欄で `JIT` と入力して「Juliaはなぜ速い？」を開くと確認できます。",
       ],
     },
     {

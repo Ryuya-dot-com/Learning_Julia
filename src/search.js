@@ -47,6 +47,7 @@ export function filterLessons(lessons, sections, query) {
         lesson.tag,
         lesson.id,
         lesson.kw || "",
+        lesson.repairSteps?.length ? "コード修正" : "",
         sec?.title || "",
         sec?.sub || "",
         numAliases,
@@ -84,8 +85,10 @@ export function countCheatRows(cards) {
   return cards.reduce((sum, card) => sum + card.rows.length, 0);
 }
 
-export function filterRosetta(items, group = "すべて", query = "") {
-  const byGroup = group === "すべて" ? items : items.filter((item) => item.group === group);
+export function filterRosetta(items, group = "すべて", query = "", rPackage = "") {
+  const byGroup = items.filter((item) =>
+    (group === "すべて" || item.group === group) && (!rPackage || item.rPackages?.includes(rPackage))
+  );
   const tokens = tokenizeQuery(query);
   if (tokens.length === 0) return byGroup;
 
@@ -94,6 +97,7 @@ export function filterRosetta(items, group = "すべて", query = "") {
       [
         item.task,
         item.group,
+        ...(item.rPackages ?? []),
         item.rCode,
         item.pyCode,
         item.juliaCode,

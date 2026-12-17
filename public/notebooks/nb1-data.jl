@@ -14,6 +14,8 @@ end
 md"""
 # NB1: データ操作編の演習ノート
 
+**最初に試すこと**　反応時間の単位を変えても、同じ試行を追えるでしょうか。課題1では `sec = missing` の右辺を直します。最初の512.5ミリ秒が0.5125秒になり、値が12個あれば、次は条件ごとの平均まで進んでみましょう。
+
 **はじめてのJulia — STEP 1（「ドット記法(ブロードキャスト)」から「複数CSVと分析成果物の入出力」まで）の実践編**です。
 
 このノートブックは Pluto で動いています(推奨: Julia 1.12系)。セルの中身を書きかえると、関係するセルが**自動で再計算**されます。`# TODO` のセルを書きかえて、下の判定セルが ✅ になったらクリアです。
@@ -94,7 +96,7 @@ end
 md"""
 ## 課題4: 条件ごとの平均（「グループ集計と結合」）
 
-`groupby` と `combine` で、条件(`:cond`)ごとの平均反応時間の表 `m` を作りましょう。平均の列名は `:rt_mean` にします。
+`groupby` と `combine` で、不正解も含む全12試行を使って、条件（`:cond`）ごとの平均反応時間の表 `m` を作りましょう。平均の列名は `:rt_mean` にします。
 """
 
 # ╔═╡ 85cbdd14-8c9c-11f1-b1bc-07c3f95fc74c
@@ -108,7 +110,7 @@ elseif m isa AbstractDataFrame && nrow(m) == 2 &&
        all(x -> x isa AbstractString, m.cond) && all(finite_number_nb1, m.rt_mean) &&
        issetequal(m.cond, unique(df.cond)) &&
        all(row -> isapprox(row.rt_mean, mean(df.rt[df.cond .== row.cond]); atol = 0.01), eachrow(m))
-    md"✅ **正解!** 不一致条件のほうが約83ミリ秒遅い——ストループ効果です。"
+    md"✅ **正解!** 配布例の全12試行では、不一致のほうが約83ミリ秒長くなります。3人が繰り返し答えた結果です。"
 elseif m isa AbstractDataFrame && !hasproperty(m, :rt_mean)
     md"🤔 表はできていますが、平均の列名が `rt_mean` になっていません。`:rt => mean => :rt_mean` の最後の部分が列名の指定です。"
 else
@@ -145,9 +147,9 @@ end
 md"""
 ## 課題6: 複数CSVの列挙と一括読み込み（「複数CSVと分析成果物の入出力」）
 
-下の準備セルは、12行のデータを2つの一時CSVへ分けています。`readdir`でCSVだけを名前順に列挙して`batch_files`へ入れ、`CSV.File`のvector inputで`batch_data`へまとめましょう。各行の入力元を`:source_file`列へ残してください。
+下の準備セルは、12行のデータを2つの一時CSVへ分けています。`readdir`でCSVだけを名前順に列挙して`batch_files`へ入れ、ファイル名の配列を`CSV.File`に渡して`batch_data`へまとめましょう。各行の入力元を`:source_file`列へ残してください。
 
-一時directoryはこの演習専用です。手元の研究dataを変更しません。
+演習用の一時フォルダは `batch_fixture.raw` です。手元の研究データは使いません。
 """
 
 # ╔═╡ 85cbdd6a-8c9c-11f1-b3a4-5c6d7e8f9012
@@ -171,7 +173,7 @@ batch_data = missing # TODO: DataFrame(CSV.File(batch_files; source=:source_file
 
 # ╔═╡ 85cbdd88-8c9c-11f1-e6d7-8f9012345678
 if batch_files === missing || batch_data === missing
-    md"⏳ まずCSV pathを名前順に列挙し、そのVectorを`CSV.File`へ渡します。"
+    md"⏳ まずCSVのパスを名前順に並べ、その配列を`CSV.File`へ渡します。"
 elseif batch_files isa AbstractVector && length(batch_files) == 2 &&
        all(x -> x isa AbstractString, batch_files) &&
        basename.(batch_files) == ["trials_01.csv", "trials_02.csv"] &&
@@ -191,7 +193,7 @@ end
 md"""
 ## 課題7: 結果CSVを書き出して読み戻す（「複数CSVと分析成果物の入出力」）
 
-`batch_data`を一時的なoutput directoryの`combined.csv`へ書き出し、返されたpathを`batch_output`へ入れましょう。判定セルは別の`CSV.read`で12行と`source_file`列、保存前後の値の一致を確認します。
+`batch_data`を出力用の一時フォルダ内の`combined.csv`へ書き出し、返されたパスを`batch_output`へ入れましょう。判定セルは別の`CSV.read`で12行と`source_file`列、保存前後の値の一致を確認します。
 """
 
 # ╔═╡ 85cbdd9c-8c9c-11f1-a8f9-0123456789bc
@@ -199,7 +201,7 @@ batch_output = missing # TODO: CSV.write(joinpath(batch_fixture.output, "combine
 
 # ╔═╡ 85cbdda6-8c9c-11f1-b90a-123456789bcd
 if batch_output === missing
-    md"⏳ `CSV.write(出力path, 表)`の返り値を`batch_output`へ入れます。"
+    md"⏳ `CSV.write(出力先, 表)`の返り値を`batch_output`へ入れます。"
 elseif batch_output isa AbstractString
     let restored_batch = try
             isfile(batch_output) ? CSV.read(batch_output, DataFrame; strict = true) : nothing
@@ -223,13 +225,13 @@ end
 md"""
 ## おつかれさまでした!
 
-7課題すべて ✅ になったら、STEP 1 は卒業です。自由課題もどうぞ:
+7課題を終えたら、次から1つ選んで試してみましょう。
 
 - `leftjoin(df, info, on = :id, validate = (false, true))` で右表の参加者IDが一意か検査してから、`group` ごとの平均反応時間を出す（「グループ集計と結合」）
-- 課題4の表 `m` を `unstack` で横持ちにしてみる（「データの整形・保存・再利用」）
+- 課題4の元の表 `df` から、`df[df.correct, :]` で正解だけを選びます。参加者と条件の組ごとに平均を求め、`unstack` で1人1行にして「不一致 − 一致」を計算しましょう。3人の差の平均は約80.08ミリ秒です。課題4の表 `m` だけでこの計算ができない理由も考えてみてください。
 - 課題7の出力を明示した`types`と`strict = true`で読み戻し、列型も照合する
 
-続きは学習ロードマップの STEP 2(統計・可視化編)と **NB2** です。NB2は単独でも再実行できるよう同じ小さなfixtureを読み直しますが、実際の研究では、ここで監査した`combined.csv`などの成果物とrun metadataを次の分析へ渡します。Notebook間の暗黙の変数ではなく、schemaと出力fileを受け渡し契約にしましょう。
+次の **NB2** では、同じ12試行のばらつきを調べます。NB2は単独で開けます。自分の研究で別のノートへ結果を渡すときは、`combined.csv` などの出力ファイルと一緒に、列名と型、1行の意味、入力元、処理の記録を残します。次のノートでは保存先を指定し、ファイルから読み直します。
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001

@@ -5,6 +5,10 @@ export default {
   id: "dataframes-introduction",
   title: "CSV.jl & DataFrames.jl 入門",
   tag: "実データを表として読みこむ",
+  reflection: {
+    question: "反応時間の表が12行でした。参加者が12人いるかをどう確かめますか？",
+    answer: "`df.id` で参加者番号の列を見ます。配布例ではP01、P02、P03が4回ずつ出てきます。1行は1試行で、参加者は3人です。",
+  },
   pages: [
     {
       t: "練習用CSVを用意する",
@@ -24,12 +28,17 @@ println(pwd())`,
     },
     {
       t: "CSV.read で表になる",
-      rNote: "Rで `df <- read.csv(\"rt_data.csv\")` と書く場面です。`head(df, 3)` は `first(df, 3)`、`dim(df)` は `size(df)` に対応します。RとJuliaで列の型の推測が異なる場合があります。",
+      screen: "csv",
+      rCode: `df <- read.csv("rt_data.csv")
+head(df, 3)
+dim(df)`,
+      rNote: "Rでは `read.csv` で同じファイルを読み込みます。`head(df, 3)` は `first(df, 3)`、`dim(df)` は `size(df)` に対応します。RとJuliaで列の型の推測が異なる場合があります。",
       b: [
         "1行目でファイルを読む道具と表を扱う道具を読み込みます。2行目でCSVを `DataFrame`（表）として読み、`df` と名づけます。`first(df, 3)` は先頭3行を取り出します。",
+        "行末の `;` は、対話画面で途中の結果を表示しないための記号です。表全体は `df` に残ります。",
       ],
       code: `using CSV, DataFrames
-df = CSV.read("rt_data.csv", DataFrame)
+df = CSV.read("rt_data.csv", DataFrame);
 println(first(df, 3))`,
       out: `3×4 DataFrame
  Row │ id       cond     rt       correct
@@ -39,7 +48,7 @@ println(first(df, 3))`,
    2 │ P01      cong       498.2     true
    3 │ P01      incong     560.4     true`,
       a: [
-        "`size(df)` が `(12, 4)` なら12行4列です。画面には先頭3行だけを出していて、残りの行も `df` に入っています。`String3` や `Float64` は各列の値の種類です。",
+        "列名の下には値の種類が表示されます。`String3` は短い文字列、`Float64` は小数を扱える数値の型です。",
         "列は左から、参加者 `id`、条件 `cond`、反応時間 `rt`（ミリ秒）、正解したかどうか `correct` です。`cong` は文字の意味と色が一致、`incong` は不一致を表します。",
       ],
     },
@@ -59,6 +68,7 @@ println(first(df, 3))`,
    3 │ P01        560.4`,
       a: [
         "`select(df, :id, :rt)` で id と rt の2列だけの表になりました。1列だけを配列として取り出すなら `df.rt` とも書けます。",
+        "`work = df.rt` で取り出した配列は表と共有しています。元の列を残して値を書き換えたいときは `work = copy(df.rt)` とします。補講「元データも変わった？」で試してみましょう。",
       ],
     },
     {
@@ -133,6 +143,20 @@ println(slow)`,
       ans: 0,
       why: "601.3 と 624.9 の2試行だけが600ミリ秒をこえていました。条件に合う行だけが残ります。",
       hint: "本文の「行を絞りこむ」の実行結果を見返しましょう。",
+    },
+    {
+      k: "fill",
+      q: "正解した行だけを残すつもりが、反応時間の長い2行だけになりました。正解を示す真偽値の列をそのまま使って、行の選び方を直してください。",
+      code: `using CSV, DataFrames
+df = CSV.read("rt_data.csv", DataFrame)
+correct_trials = df[〔?〕, :]
+println(size(correct_trials))`,
+      trials: true,
+      initial: "df.rt .> 600", show: "df.correct", accept: ["df.correct"],
+      before: "(2, 4)", after: "(10, 4)",
+      placeholder: "正解を示す列",
+      hint: "`df.rt` は反応時間です。正解なら `true` になっている列を `df.列名` で指定します。",
+      why: "正解した10試行を残すには `df.correct` を使います。元の条件だと601.3ミリ秒の誤答が入り、512.5ミリ秒の正解が落ちます。行数と具体的な試行の両方で確かめられます。",
     },
   ],
 };

@@ -2,6 +2,10 @@
 // 1) ROSETTA_ITEMS: R・Python経験者のための逆引き対訳辞典（注意点・関連レッスン直リンクつき）
 // 2) STARTER_RECIPES: 目的別のそのまま動く分析スタータースクリプト雛形（.jl保存対応）
 
+import { R_PACKAGE_ITEMS } from "./rPackages.js";
+import { RESEARCH_PACKAGE_ITEMS } from "./researchPackages.js";
+import { PLOT_RECIPES } from "./plotRecipes.js";
+
 export const ROSETTA_GROUPS = [
   "すべて",
   "配列・基礎",
@@ -10,7 +14,11 @@ export const ROSETTA_GROUPS = [
   "可視化・機械学習・微分方程式",
 ];
 
+const tidyverse = new Set(["dplyr", "tidyr", "readr", "stringr", "purrr", "forcats", "ggplot2", "readxl", "haven", "lubridate"]);
+
 export const ROSETTA_ITEMS = [
+  ...R_PACKAGE_ITEMS,
+  ...RESEARCH_PACKAGE_ITEMS,
   {
     id: "seq-linspace",
     group: "配列・基礎",
@@ -22,6 +30,17 @@ collect(0:2:10)               # 実配列が必要なら collect (終端10を含
     pitfall: "Pythonの `range` / `np.arange` は終端を含みませんが、Juliaの `0:2:10` は R と同じく終端 `10` を含みます。",
     lessonId: "arrays",
     lessonTitle: "配列",
+  },
+  {
+    id: "copy-vector",
+    group: "配列・基礎",
+    task: "元の値を残して作業用の数値ベクトルを変更する",
+    rCode: "work <- rt; work[1] <- 500",
+    pyCode: "work = rt.copy(); work[0] = 500  # NumPy",
+    juliaCode: "work = copy(rt)\nwork[1] = 500.0",
+    pitfall: "`work = rt` なら同じ配列を共有します。表の列を残して値を変えるときも `work = copy(df.rt)` で別の配列を用意します。",
+    lessonId: "array-copy",
+    lessonTitle: "元データも変わった？ 配列の共有とコピー",
   },
   {
     id: "index-slice-view",
@@ -37,6 +56,25 @@ col_view = @views X[:, j] # 割当ゼロの参照(書き換えると元の X も
     lessonTitle: "型安定性とメモリ割当",
   },
   {
+    id: "eachindex-loop",
+    group: "配列・基礎",
+    task: "試行ごとの値を順に読み、用意した配列に秒で記録する",
+    rCode: `out <- numeric(length(rt))
+for (i in seq_along(rt)) {
+  out[i] <- rt[i] / 1000
+}`,
+    pyCode: `out = np.empty(len(rt))
+for i in range(len(rt)):
+    out[i] = rt[i] / 1000`,
+    juliaCode: `out = similar(rt, Float64)
+for i in eachindex(rt)
+    out[i] = rt[i] / 1000
+end`,
+    pitfall: "番号が必要なときは `eachindex(rt)`、値だけなら `for t in rt` が使えます。単位の換算だけなら `out = rt ./ 1000` とも書けます。",
+    lessonId: "loops-broadcast",
+    lessonTitle: "Juliaではなぜforループを使っていいの？",
+  },
+  {
     id: "broadcast-ifelse",
     group: "配列・基礎",
     task: "要素ごとの関数適用と条件置換（ベクトル化）",
@@ -45,12 +83,13 @@ col_view = @views X[:, j] # 割当ゼロの参照(書き換えると元の X も
     juliaCode: `log.(x)
 ifelse.(rt .< 200, missing, rt)
 [r < 200 ? missing : r for r in rt] # 短絡評価したいときは内包表記`,
-    pitfall: "Juliaでは任意の自作関数 `f` も `f.(x)` のドット1つで要素ごとに融合実行され、一時配列を作りません。",
+    pitfall: "自作関数も `f.(x)` で要素ごとに呼べます。`f.(g.(x))` のようにドット記法をつなぐと、途中の `g.(x)` の配列を作らずに済みます。最後の結果を入れる配列は別に必要です。",
     lessonId: "broadcasting",
     lessonTitle: "ドット記法(ブロードキャスト)",
   },
   {
     id: "missing-coalesce",
+    rPackages: ["dplyr"],
     group: "配列・基礎",
     task: "欠損値の判定・除外・既定値への置換",
     rCode: "is.na(x); mean(x, na.rm = TRUE); dplyr::coalesce(x, 0)",
@@ -91,6 +130,7 @@ rand(rng, Normal(500, 50), 10)`,
   },
   {
     id: "csv-io",
+    rPackages: ["readr"],
     group: "表操作・入出力",
     task: "CSVの読み書きと欠損文字列の指定",
     rCode: "df <- readr::read_csv('data.csv', na = c('', 'NA')); readr::write_csv(df, 'out.csv')",
@@ -104,23 +144,27 @@ CSV.write("out.csv", df)`,
   },
   {
     id: "filter-subset",
+    rPackages: ["dplyr"],
     group: "表操作・入出力",
     task: "条件で行を絞り込む・列を選ぶ",
-    rCode: "df |> dplyr::filter(rt < 1000, cond == 'A') |> dplyr::select(id, rt)",
-    pyCode: "df.query(\"rt < 1000 and cond == 'A'\")[['id', 'rt']]",
-    juliaCode: `sub = subset(df, :rt => ByRow(<(1000)), :cond => ByRow(==("A")); skipmissing = true)
+    rCode: "df |> dplyr::filter(rt < 1000, cond == 'cong') |> dplyr::select(id, rt)",
+    pyCode: "df.query(\"rt < 1000 and cond == 'cong'\")[['id', 'rt']]",
+    juliaCode: `using DataFrames
+sub = subset(df, :rt => ByRow(<(1000)), :cond => ByRow(==("cong")); skipmissing = true)
 select(sub, :id, :rt)`,
-    pitfall: "実データに `missing` が混じると比較結果が `missing` になりエラーになるため、`subset(..., skipmissing = true)` を付けるのが安全です。",
+    pitfall: "練習表の一致条件（`cong`）から1000ミリ秒未満の試行を選ぶ例です。`skipmissing = true` で条件式の結果が `missing` になった行も除きます。",
     lessonId: "dataframes-introduction",
     lessonTitle: "CSV.jl & DataFrames.jl 入門",
   },
   {
     id: "mutate-transform",
+    rPackages: ["dplyr"],
     group: "表操作・入出力",
     task: "新しい列を追加・変換する（mutate / assign）",
     rCode: "df |> dplyr::mutate(log_rt = log(rt), z_rt = (rt - mean(rt)) / sd(rt))",
     pyCode: "df.assign(log_rt=np.log(df['rt']), z_rt=(df['rt'] - df['rt'].mean()) / df['rt'].std())",
-    juliaCode: `df2 = transform(df,
+    juliaCode: `using DataFrames, Statistics
+df2 = transform(df,
     :rt => ByRow(log) => :log_rt,
     :rt => (x -> (x .- mean(x)) ./ std(x)) => :z_rt,
 )`,
@@ -130,11 +174,13 @@ select(sub, :id, :rt)`,
   },
   {
     id: "groupby-combine",
+    rPackages: ["dplyr"],
     group: "表操作・入出力",
     task: "グループ別の集計（group_by + summarise / groupby + agg）",
     rCode: "df |> dplyr::group_by(cond) |> dplyr::summarise(n = dplyr::n(), m = mean(rt), sd = sd(rt))",
     pyCode: "df.groupby('cond', as_index=False).agg(n=('rt','size'), m=('rt','mean'), sd=('rt','std'))",
-    juliaCode: `combine(groupby(df, :cond),
+    juliaCode: `using DataFrames, Statistics
+combine(groupby(df, :cond),
     nrow => :n,
     :rt => mean => :m,
     :rt => std  => :sd,
@@ -145,23 +191,27 @@ select(sub, :id, :rt)`,
   },
   {
     id: "join-tables",
+    rPackages: ["dplyr"],
     group: "表操作・入出力",
     task: "2つの表をキーで結合する（left_join / merge）",
-    rCode: "dplyr::left_join(trials, subj_info, by = 'id')",
-    pyCode: "trials.merge(subj_info, on='id', how='left')",
-    juliaCode: `merged = leftjoin(trials, subj_info; on = :id)
-# キーに missing があり得る場合: on = :id, matchmissing = :equal`,
-    pitfall: "`leftjoin` は元データの行順序を勝手に変える場合があります。行順を保ちたいときは `leftjoin!` または結合後の `sort!` を使います。",
+    rCode: "dplyr::left_join(trials, subj_info, by = 'id', relationship = 'many-to-one')",
+    pyCode: "trials.merge(subj_info, on='id', how='left', validate='many_to_one')",
+    juliaCode: `using DataFrames
+merged = leftjoin(trials, subj_info;
+    on = :id, order = :left, validate = (false, true))`,
+    pitfall: "IDに欠損のない表を使います。Juliaの `order = :left` は試行表の順序を保ち、`validate = (false, true)` は参加者表のIDが重複していないかを検査します。",
     lessonId: "groupby-join",
     lessonTitle: "グループ集計と結合",
   },
   {
     id: "pivot-longer-wider",
+    rPackages: ["tidyr"],
     group: "表操作・入出力",
     task: "横持ち ⇄ 縦持ちの変換（pivot_longer / melt / stack）",
-    rCode: "tidyr::pivot_longer(df, cols = c(pre, post), names_to = 'time', values_to = 'rt')",
-    pyCode: "df.melt(id_vars=['id'], value_vars=['pre', 'post'], var_name='time', value_name='rt')",
-    juliaCode: `long_df = stack(df, [:pre, :post]; variable_name = :time, value_name = :rt)
+    rCode: "long <- tidyr::pivot_longer(df, cols = c(pre, post), names_to = 'time', values_to = 'rt')\ntidyr::pivot_wider(long, names_from = time, values_from = rt)",
+    pyCode: "long = df.melt(id_vars=['id'], value_vars=['pre', 'post'], var_name='time', value_name='rt')\nlong.pivot(index='id', columns='time', values='rt').reset_index()",
+    juliaCode: `using DataFrames
+long_df = stack(df, [:pre, :post]; variable_name = :time, value_name = :rt)
 wide_df = unstack(long_df, :id, :time, :rt)`,
     pitfall: "`stack(df, 測定列)` の第2引数は残すID列ではなく「縦に積む測定列」（または `Not(:id)`）です。逆向きの `unstack` では `(行キー, 列になる変数, 値)` を明示します。",
     lessonId: "reshape-import",
@@ -169,14 +219,16 @@ wide_df = unstack(long_df, :id, :time, :rt)`,
   },
   {
     id: "bind-rows-vcat",
+    rPackages: ["purrr", "readr"],
     group: "表操作・入出力",
     task: "複数CSV・複数表の縦連結（bind_rows / pd.concat）",
-    rCode: "purrr::map_dfr(files, read_csv, .id = 'source')",
+    rCode: "purrr::map(files, readr::read_csv) |> purrr::list_rbind(names_to = 'source')",
     pyCode: "pd.concat([pd.read_csv(f).assign(src=f) for f in files], ignore_index=True)",
-    juliaCode: `files = sort(filter(endswith(".csv"), readdir("data/raw"; join = true)))
+    juliaCode: `using CSV, DataFrames
+files = sort(filter(endswith(".csv"), readdir("data/raw"; join = true)))
 df_all = DataFrame(CSV.File(files; source = :source_file))
 # 既存の DataFrame 配列なら: reduce(vcat, dfs; cols = :setequal)`,
-    pitfall: "列の食い違いを黙って `missing` 埋めしないよう、`vcat` では `cols = :setequal` でスキーマ一致を検査するのが事故防止の定石です。",
+    pitfall: "名前のないリストではRの `source` は位置番号です。Juliaの `source_file` には読み込んだファイルのパスが入ります。表の配列を `vcat` でつなぐときは `cols = :setequal` で列名の一致を確かめられます。",
     lessonId: "batch-csv-io",
     lessonTitle: "複数CSVと分析成果物の入出力",
   },
@@ -237,36 +289,57 @@ p_hat = predict(m, new_df) # 応答尺度(確率 0..1)で返る`,
   },
   {
     id: "lmm-glmm",
+    rPackages: ["lme4"],
     group: "統計・回帰・混合モデル",
-    task: "線形・一般化線形混合効果モデル（lmer / glmer）",
-    rCode: "lme4::lmer(rt ~ cond + (1 + cond | subj) + (1 | item), data = df)",
-    pyCode: "smf.mixedlm('rt ~ cond', df, groups=df['subj']).fit()",
+    task: "反応時間の線形混合効果モデル（lmer）",
+    rCode: "lme4::lmer(rt ~ cond + (1 + cond | subj) + (1 | item), data = df, REML = FALSE)",
+    pyCode: "smf.mixedlm('rt ~ cond', df, groups=df['subj'], re_formula='~cond').fit(reml=False)",
     juliaCode: `using MixedModels
 m = fit(MixedModel,
         @formula(rt ~ 1 + cond + (1 + cond | subj) + (1 | item)), df; REML = false)
 issingular(m) # 境界張り付き(特異適合)の点検`,
-    pitfall: "`MixedModels.jl` は交差ランダム効果（参加者×刺激）で `lme4` より大幅に高速です。固定効果モデル間の尤度比検定では `REML = false`（ML推定）に揃えます。",
+    pitfall: "RとJuliaは参加者ごとの切片と傾き、項目ごとの切片を含み、最尤法にそろえています。Pythonの例は項目の切片を省くため推定結果が異なります。正誤を扱う二項混合モデル（Rの `glmer`）は補講20を参照してください。",
     lessonId: "mixed-models",
     lessonTitle: "within／betweenデザインと混合効果モデル",
   },
   {
     id: "mcmc-bayesian",
+    rPackages: ["brms", "cmdstanr"],
     group: "統計・回帰・混合モデル",
-    task: "ベイズ推論・MCMCサンプリング（Stan / PyMC / Turing）",
-    rCode: "brms::brm(y ~ x, data = df) / cmdstanr",
-    pyCode: "with pm.Model(): ... pm.sample(1000, tune=1000)",
-    juliaCode: `# Juliaネイティブ確率的プログラミング (Turing.jl):
-# @model function linreg(x, y)
-#     sigma ~ Exponential(1.0); beta ~ Normal(0, 2)
-#     y ~ MvNormal(beta .* x, sigma^2 * I)
-# end
-# chn = sample(linreg(x, y), NUTS(), MCMCThreads(), 1000, 4)`,
-    pitfall: "既存の `.stan` 資産がある場合は無理に書き直さず `StanSample.jl` を呼び、純Julia関数や微分方程式を尤度に入れたい場合は `Turing.jl` を使うのが実務的です。",
+    task: "切片と傾きの事後分布を調べる（brm / Turing）",
+    rCode: `df <- data.frame(x = -2:2, y = c(-1.8, -1.1, 0.2, 0.7, 2.1))
+fit <- brms::brm(y ~ 0 + Intercept + x, data = df,
+  prior = c(brms::set_prior("normal(0, 2)", class = "b"),
+            brms::set_prior("exponential(1)", class = "sigma")),
+  backend = "cmdstanr", seed = 42, control = list(adapt_delta = 0.99))`,
+    pyCode: `import pymc as pm
+import numpy as np
+with pm.Model():
+    a = pm.Normal("a", 0, 2)
+    b = pm.Normal("b", 0, 2)
+    s = pm.Exponential("s", 1)
+    pm.Normal("y", a + b * np.arange(-2, 3), s,
+              observed=[-1.8, -1.1, 0.2, 0.7, 2.1])
+    draws = pm.sample(random_seed=42, cores=1, chains=4, progressbar=False,
+                      nuts={"target_accept": 0.99})`,
+    juliaCode: `using Turing, Distributions, Random
+@model function line_model(x, y)
+    a ~ Normal(0, 2)
+    b ~ Normal(0, 2)
+    s ~ Exponential(1)
+    for i in eachindex(y)
+        y[i] ~ Normal(a + b * x[i], s)
+    end
+end
+model = line_model(-2:2, [-1.8, -1.1, 0.2, 0.7, 2.1])
+draws = sample(Xoshiro(42), model, NUTS(0.99), 1000)`,
+    pitfall: "架空の5点を使い、切片と傾きに同じ事前分布を置きます。RではCmdStanを用意します。0.99はサンプリングの目標受容率です。Juliaの1連鎖は動作確認用です。推論には複数連鎖で収束を確認し、発散の警告が出たら変数の尺度やモデルの書き方も点検します。",
     lessonId: "mcmc-metropolis-hmc",
     lessonTitle: "MCMCとハミルトニアンモンテカルロの原理",
   },
   {
     id: "ggplot-aog",
+    rPackages: ["ggplot2"],
     group: "可視化・機械学習・微分方程式",
     task: "宣言的な多変量・ファセット可視化（ggplot2 / seaborn）",
     rCode: "ggplot(df, aes(x, rt, color = cond)) + geom_point() + geom_smooth(method='lm') + facet_wrap(~sess)",
@@ -282,37 +355,71 @@ fg = draw(spec); save("faceted.svg", fg)`,
   },
   {
     id: "patchwork-makie",
+    rPackages: ["patchwork", "ggplot2"],
     group: "可視化・機械学習・微分方程式",
-    task: "複数パネル結合と論文品質ベクター保存（patchwork / subplots）",
-    rCode: "(p1 | p2) / p3 + plot_annotation(tag_levels = 'A'); ggsave('fig1.pdf', width=7, height=5)",
-    pyCode: "fig, axes = plt.subplots(1, 2, sharey=True, figsize=(7, 3.5)); fig.savefig('fig1.pdf')",
+    task: "同じ縦軸で2枚の図を並べる（patchwork / subplots）",
+    recipeId: "shared-panels",
+    rCode: `library(ggplot2)
+library(patchwork)
+df <- data.frame(x = 1:3, a = c(3, 5, 4), b = c(4, 8, 6))
+p1 <- ggplot(df, aes(x, a)) + geom_point() + ylim(0, 9)
+p2 <- ggplot(df, aes(x, b)) + geom_point() + ylim(0, 9)
+p1 | p2`,
+    pyCode: `import matplotlib.pyplot as plt
+fig, axes = plt.subplots(1, 2, sharey=True)
+axes[0].scatter([1, 2, 3], [3, 5, 4])
+axes[1].scatter([1, 2, 3], [4, 8, 6])
+axes[0].set_ylim(0, 9)`,
     juliaCode: `using CairoMakie
-fig = Figure(size = (504, 260), fontsize = 11) # 72 pt = 1 inch (幅7 inch)
-ax1 = Axis(fig[1, 1], title = "条件A", ylabel = "RT (ms)")
-ax2 = Axis(fig[1, 2], title = "条件B")
-linkyaxes!(ax1, ax2)
-Label(fig[1, 1, TopLeft()], "A", font = :bold, padding = (0, 6, 4, 0))
-save("fig1.pdf", fig)`,
-    pitfall: "発散カラーマップ（`:RdBu` / `:balance`）で残差や効果量を描くときは、必ず `colorrange = (-m, m)` を対称に固定してゼロを中央色に揃えます。",
+fig = Figure(size = (504, 252), fontsize = 11)
+left = Axis(fig[1, 1], title = "A")
+right = Axis(fig[1, 2], title = "B")
+linkyaxes!(left, right)
+scatter!(left, 1:3, [3, 5, 4])
+scatter!(right, 1:3, [4, 8, 6])
+ylims!(left, 0, 9)
+fig`,
+    pitfall: "Juliaは `linkyaxes!` で縦軸の範囲を連動させます。横軸を共有したい場合は `linkxaxes!` です。Rの例は両方の図に同じ範囲を指定しています。",
     lessonId: "makie-aog-multifacet",
     lessonTitle: "多次元・反復データの可視化設計：MakieレイアウトとAlgebraOfGraphics",
   },
   {
     id: "sklearn-mlj-cv",
     group: "可視化・機械学習・微分方程式",
-    task: "機械学習パイプラインとリーク防止交差検証（scikit-learn / MLJ）",
-    rCode: "tidymodels::workflow() |> fit_resamples(vfold_cv(df, v = 5))",
-    pyCode: "pipe = make_pipeline(StandardScaler(), LassoCV()); cross_val_score(pipe, X, y, cv=5)",
-    juliaCode: `# MLJ.jl で前処理と推定器を1つのパイプライン機械に束ねる:
-# pipe = Standardizer() |> (@load LassoRegressor pkg=MLJLinearModels)()
-# evaluate(pipe, X, y; resampling = CV(nfolds = 5, shuffle = true, rng = 42), measure = rmse)
-# 事前学習モデルやUMAP等は PythonCall.jl で scikit-learn を直接呼ぶ分業も有効`,
-    pitfall: "データ分割の前に全データで標準化や特徴量選択（相関上位抽出）を行うと情報リークが起きます。必ず各foldの訓練行だけで前処理を当てます。",
+    task: "交差検証で直線の予測誤差を測る（tidymodels / vfold_cv）",
+    rPackages: ["tidymodels", "rsample"],
+    rCode: `df <- data.frame(x = 1:10, y = c(4, 3, 7, 8, 11, 14, 13, 16, 19, 18))
+set.seed(42)
+folds <- rsample::vfold_cv(df, v = 5)
+vapply(folds$splits, function(s) {
+  fit <- lm(y ~ x, data = rsample::analysis(s))
+  test <- rsample::assessment(s)
+  sqrt(mean((test$y - predict(fit, test))^2))
+}, numeric(1))`,
+    pyCode: `import numpy as np
+from sklearn.linear_model import LinearRegression
+from sklearn.model_selection import KFold, cross_val_score
+X = np.arange(1, 11).reshape(-1, 1)
+y = [4, 3, 7, 8, 11, 14, 13, 16, 19, 18]
+cv = KFold(5, shuffle=True, random_state=42)
+-cross_val_score(LinearRegression(), X, y, cv=cv,
+                 scoring="neg_root_mean_squared_error")`,
+    juliaCode: `using Random, Statistics, GLM, DataFrames
+df = DataFrame(x = 1:10, y = [4, 3, 7, 8, 11, 14, 13, 16, 19, 18])
+fold = shuffle(Xoshiro(42), repeat(1:5, 2))
+rmse = map(1:5) do k
+    train = df[fold .!= k, :]
+    test = df[fold .== k, :]
+    model = lm(@formula(y ~ x), train)
+    sqrt(mean((test.y .- predict(model, test)).^2))
+end`,
+    pitfall: "10行を5組に分け、毎回8行で推定して残り2行で測る例です。標準化が必要なら各回の訓練行だけで平均と標準偏差を求めます。乱数の種を合わせても言語間で分割は異なります。結果の比較には同じ分割表を使います。",
     lessonId: "regularization-trees-cv",
     lessonTitle: "予測機械学習と検証：Lasso・決定木・リーク防止CV",
   },
   {
     id: "scipy-ode-sciml",
+    rPackages: ["deSolve"],
     group: "可視化・機械学習・微分方程式",
     task: "常微分方程式の数値積分（deSolve / scipy.integrate.solve_ivp）",
     rCode: "deSolve::ode(y = u0, times = tspan, func = rhs, parms = p)",
@@ -330,45 +437,84 @@ sol  = solve(prob, Tsit5(); reltol = 1e-8, abstol = 1e-8)`,
   },
   {
     id: "rmarkdown-quarto-tables",
+    rPackages: ["gt", "knitr"],
     group: "表操作・入出力",
-    task: "コードから論文表・再現可能レポートを生成する（R Markdown / Quarto）",
-    rCode: "quarto render report.qmd / gt::gt(df) / knitr::kable(df, format = 'latex')",
-    pyCode: "quarto render report.qmd / df.to_latex(index=False, float_format='%.2f')",
-    juliaCode: `# PrettyTables.jl / SummaryTables.jl で DataFrame から直接 LaTeX・Markdown 表を出力:
-# using PrettyTables
-# pretty_table(summary_df; backend = Val(:latex)) # または Val(:markdown)
-# Quarto 原稿 (engine: julia) なら図と表を原稿ビルド時に自動挿入`,
-    pitfall: "手作業で数値をWordやLaTeXへコピペすると除外基準変更のたびに取り違えが起きます。集計スクリプトから `.tex` / `.md` / `.csv` を直接書き出します。",
+    task: "表をHTMLに書き出す（gt / kable / Quarto）",
+    rCode: `gt::gtsave(gt::gt(df), "table.html")
+knitr::kable(df, format = "html")`,
+    pyCode: `df.to_html("table.html", index=False)`,
+    juliaCode: `using DataFrames
+open("table.html", "w") do io
+    println(io, "<!doctype html><meta charset=utf-8><title>Results</title>")
+    show(io, MIME"text/html"(), df)
+end`,
+    pitfall: "小さな集計表 `df` を使います。JuliaはDataFrames.jlのHTML表示を保存します。装飾や脚注は別途加えます。Quartoで原稿ごと更新する方法はホームの「HTMLレポート」から試せます。同名ファイルは上書きされます。",
     lessonId: "daily-workflow-tools",
     lessonTitle: "研究を加速するJulia実用ツールと開発習慣",
   },
-];
+].map((item) => item.rPackages?.some((pkg) => tidyverse.has(pkg))
+  ? { ...item, rPackages: ["tidyverse", ...item.rPackages] }
+  : item);
+
+export const R_PACKAGES = [...new Set(ROSETTA_ITEMS.flatMap((item) => item.rPackages ?? []))]
+  .sort((a, b) => a.localeCompare(b, "en"));
 
 export const LEARNING_PATHS = [
   {
     id: "all",
     label: "すべて",
-    desc: "全70レッスンをセクション順に表示します。",
+    desc: "全87レッスンをセクション順に表示します。",
     lessonIds: null,
   },
   {
     id: "r-first",
+    compareR: true,
+    nextPath: "r-stats",
     label: "Rから始めるJulia",
     desc: "12試行の反応時間を読み込み、条件ごとの平均を求めます。「Rの書き方と比べる」で同じ操作を見比べられます。",
     lessonIds: [
       "variables-calculation",
       "arrays",
       "local-environment",
+      "jit-first-run",
       "broadcasting",
       "dict-missing",
       "dataframes-introduction",
+      "array-copy",
       "groupby-join",
+    ],
+  },
+  {
+    id: "r-stats",
+    label: "Rから進むJuliaの統計解析",
+    desc: "条件別の集計ができたら、表の整形と可視化から始めます。途中で条件分岐と関数を学び、ループとドット記法の使い分けを試し、引数の型と返り値の型の関係を確かめます。その後、乱数を使った実験、検定、相関、回帰へ進みます。各レッスンでRの書き方と比べられます。",
+    compareR: true,
+    nextPath: "r-python-model",
+    lessonIds: [
+      "reshape-import",
+      "descriptive-statistics",
+      "exploratory-visualization",
+      "conditionals",
+      "loops",
+      "functions",
+      "loops-broadcast",
+      "multiple-dispatch",
+      "type-stability",
+      "comprehensions",
+      "probability-distributions",
+      "randomness-reproducibility",
+      "sampling-distributions",
+      "estimation-uncertainty",
+      "hypothesis-testing",
+      "correlation-sampling",
+      "scale-aware-association",
+      "linear-model-unification",
     ],
   },
   {
     id: "quickstart",
     label: "最短・実データ入門",
-    desc: "Juliaの導入からCSV読込・欠測処理・集計・可視化まで、最短で一通り動かす12本です。",
+    desc: "Juliaの導入からCSV読込・欠測処理・集計・可視化まで、初回の待ち時間や元データの残し方も確かめながら進む14本です。",
     lessonIds: [
       "julia-introduction",
       "variables-calculation",
@@ -376,9 +522,11 @@ export const LEARNING_PATHS = [
       "functions",
       "first-data-analysis",
       "local-environment",
+      "jit-first-run",
       "broadcasting",
       "dict-missing",
       "dataframes-introduction",
+      "array-copy",
       "groupby-join",
       "reshape-import",
       "exploratory-visualization",
@@ -387,7 +535,7 @@ export const LEARNING_PATHS = [
   {
     id: "r-python-model",
     label: "回帰・混合モデル・他言語連携",
-    desc: "R・Python経験者がGLM・混合効果モデル・検出力設計・RCall/PythonCall分業へ進む12本です。",
+    desc: "R・Python経験者が回帰から符号化・中心化、混合モデルの予測図、交互作用の報告、GAMM、検出力設計、他言語連携へ進む17本です。",
     lessonIds: [
       "why-julia-visualized",
       "dataframes-introduction",
@@ -395,12 +543,34 @@ export const LEARNING_PATHS = [
       "reshape-import",
       "linear-model-unification",
       "multiple-regression-ancova",
+      "contrast-coding",
       "regression-diagnostics",
       "logistic-regression",
+      "centering-scaling",
       "mixed-models",
+      "glmm-predictions",
+      "interaction-report",
+      "gamm-curves",
       "power-design",
       "julia-to-r",
       "julia-python-ml-bridge",
+    ],
+  },
+  {
+    id: "eye-tracking",
+    label: "視線計測と瞳孔径",
+    desc: "欠測・表操作・混合モデルの基礎から、読解、視覚世界パラダイム、瞳孔径の時系列へ進みます。補講25以降の実習は個別にも開けます。",
+    lessonIds: [
+      "dict-missing",
+      "dataframes-introduction",
+      "groupby-join",
+      "mixed-models",
+      "gamm-curves",
+      "eye-samples",
+      "reading-times",
+      "visual-world",
+      "pupil-baseline",
+      "pupil-gamm",
     ],
   },
   {
@@ -616,17 +786,23 @@ println(MixedModels.likelihoodratiotest(m_red, m_max))`,
   },
   {
     id: "makie-multipanel-pub",
-    title: "5. CairoMakie 複合パネル論文図（軸連動・発散配色・PDF保存）",
-    subtitle: "学術誌2段組幅（7 inch = 504 pt）に合わせたベクター図の組版テンプレート",
+    title: "5. 日本語の複合図と残差のヒートマップ",
+    subtitle: "幅7インチのPDFに日本語ラベルと2つのパネルを配置します。",
+    figure: {
+      stem: "fig1_publication", trials: false,
+      alt: "Aは2条件の平均と区間、Bは正負の標準化残差を色で示すヒートマップ。",
+      caption: "日本語で組むときの配置例です。平均、区間の両端、残差はすべて作図用の仮の値です。",
+      edit: "フォントが見つからない場合は、コードの先頭に `ENV[\"JULIA_JP_FONT\"] = \"フォントファイルのパス\"` を加えます。PDFの幅は `504 ÷ 72 = 7` インチです。",
+    },
     filename: "starter_05_publication_figure.jl",
     pkgCmd: "pkg> add CairoMakie",
     lessonId: "makie-aog-multifacet",
     lessonTitle: "多次元・反復データの可視化設計：MakieレイアウトとAlgebraOfGraphics",
     relatedLessonIds: ["exploratory-visualization", "uncertainty-visualization"],
     checklist: [
-      "比較するパネル同士は `linkyaxes!` / `linkxaxes!` で軸範囲を連動させる",
+      "日本語の文字や負号が欠けていないか、投稿先の掲載幅で確認します。",
       "正負の残差・効果量ヒートマップでは `m = maximum(abs, Z)` として `colorrange = (-m, m)` を固定する",
-      "図と同じ集計値を `.csv` としても保存し、本文中の数値と完全一致させる",
+      "実際の図では区間の種類と計算方法を図注に書きます。",
     ],
     code: `using CairoMakie, Statistics
 
@@ -649,16 +825,20 @@ ax_b = Axis(fig[1, 2], xlabel = "列カテゴリ", ylabel = "行カテゴリ", t
 rangebars!(ax_a, [1, 2], [492.0, 474.0], [516.0, 498.0]; color = :black, linewidth = 2)
 scatter!(ax_a, [1, 2], [504.0, 486.0]; color = :steelblue, markersize = 9)
 ax_a.xticks = ([1, 2], ["統制", "介入"])
+xlims!(ax_a, 0.5, 2.5)
 
 # パネルB: ゼロ中心を保証した発散ヒートマップ
 Z = [-1.8 0.2 2.4; 0.4 -0.5 -1.1]
 m = maximum(abs, Z)
 hm = heatmap!(ax_b, Z; colormap = :RdBu, colorrange = (-m, m))
+ax_b.xticks = 1:2
+ax_b.yticks = 1:3
 Colorbar(fig[1, 3], hm; label = "標準化残差")
 
 Label(fig[1, 1, TopLeft()], "A", fontsize = 13, font = :bold, padding = (0, 6, 4, 0))
 Label(fig[1, 2, TopLeft()], "B", fontsize = 13, font = :bold, padding = (0, 6, 4, 0))
-save("fig1_publication.pdf", fig; pt_per_unit = 1)`,
+save("fig1_publication.pdf", fig; pt_per_unit = 1)
+save("fig1_publication.png", fig; px_per_unit = 300 / 72)`,
   },
   {
     id: "parallel-power-sim",
@@ -739,7 +919,7 @@ println("初期値 (0.08, 0.12) の収束先: ", round.(integrate_rk4(mutual_inh
   {
     id: "revise-test-project",
     title: "8. Revise常駐開発と標準 Test による研究関数の自動検算",
-    subtitle: "前処理・集計関数のバグ混入を0.1秒で検知する test/runtests.jl の最小骨格",
+    subtitle: "前処理・集計関数の誤りを検出する test/runtests.jl の最小骨格",
     filename: "starter_08_runtests.jl",
     pkgCmd: "julia --startup-file=no --project=. starter_08_runtests.jl",
     lessonId: "daily-workflow-tools",
@@ -859,6 +1039,7 @@ function write_verified_contract(path::AbstractString, df::DataFrame; required_c
             sha256 = bytes2hex(open(sha256, path)))
 end`,
   },
+  ...PLOT_RECIPES,
 ];
 
 // 「なぜJulia？」対話プロット用の所要時間・割当モデル定義
@@ -931,9 +1112,9 @@ export function computeWhyJuliaSeries(workloadId, scaleIdx, runs) {
   for (let k = 1; k <= kMax; k += 1) {
     // 1) 動的インタープリタ / 非融合 (起動1回 + k回実行)
     const dynamicCum = wl.dynInit + k * dynSingle;
-    // 2) Julia アンチパターン: 毎回ターミナルからプロセス再起動 (毎回 JIT が発生)
+    // 2) 毎回起動する場合。起動、読み込み、必要なコンパイルに同じ時間を仮定。
     const juliaRestartCum = k * (wl.jlJit + jlNativeSingle);
-    // 3) Julia 推奨: 常駐REPL + Revise.jl (初回だけ JIT、2回目以降は差分更新 + ネイティブ実行)
+    // 3) 同じREPLでReviseを使う場合。初回以降の再コンパイルなどは更新時間に含める。
     const juliaReviseCum = wl.jlJit + jlNativeSingle + (k - 1) * (wl.jlReviseOverhead + jlNativeSingle);
     points.push({
       k,

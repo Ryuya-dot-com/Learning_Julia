@@ -67,6 +67,7 @@ describe("roadmap.html とレッスンデータの同期", () => {
 
   it("入口から教材へ進めて、保守用の記録を含まない", () => {
     expect(html).toContain('href="./#course/r-first"');
+    expect(html).toContain('href="./#course/r-stats"');
     expect(html).toContain('href="./#lesson/julia-introduction"');
     expect(html).not.toMatch(/CHECK_PASS|ACTUAL_HANDOFFS|定期CI|公開ゲート|拡充スプリント|strategic-horizons/);
   });

@@ -98,16 +98,16 @@ function make_contextual_data(; n_subj = 80, n_obs = 10, seed = 3402)
     person_mean = randn(rng, n_subj)
     random_intercept = randn(rng, n_subj) .* 0.8
     subj = repeat(1:n_subj, inner = n_obs)
-    x_between = repeat(person_mean, inner = n_obs)
-    x_within = randn(rng, n_subj * n_obs)
-    x_raw = x_between + x_within
-    y = 10 .+ 3 .* x_between .+ 1 .* x_within .+
+    latent_mean = repeat(person_mean, inner = n_obs)
+    deviation = randn(rng, n_subj * n_obs)
+    x_raw = latent_mean + deviation
+    y = 10 .+ 3 .* latent_mean .+ 1 .* deviation .+
         repeat(random_intercept, inner = n_obs) .+
         randn(rng, n_subj * n_obs) .* 0.8
-    return DataFrame(
-        subj = string.("S", subj), x_raw = x_raw,
-        x_between = x_between, x_within = x_within, y = y,
-    )
+    data = DataFrame(subj = string.("S", subj), x_raw = x_raw, y = y)
+    transform!(groupby(data, :subj), :x_raw => mean => :x_between)
+    data.x_within = data.x_raw .- data.x_between
+    return data
 end
 
 context = make_contextual_data()
@@ -126,6 +126,8 @@ println((
 ))
 
 @testset "時変共変量はwithinとbetweenへ分解する" begin
+    @test context.x_raw ≈ context.x_between + context.x_within
+    @test all(abs(mean(d.x_within)) < 1e-12 for d in groupby(context, :subj))
     @test 1.0 < coef(context_naive)[2] < 2.0
     @test isapprox(coef(context_split)[2], 3; atol = 0.25)
     @test isapprox(coef(context_split)[3], 1; atol = 0.12)
@@ -596,7 +598,7 @@ println((fixed_columns = names(fixed_table), fixed = fixed_table,
          random = transform(random_table, :sd => ByRow(x -> round(x, digits = 2)) => :sd)))
 effect_grid = effects(
     Dict(:group => [0, 1], :condition_centered => [-0.5, 0.5]),
-    random_slope,
+    random_slope; level = 0.95,
 )
 em_grid = emmeans(
     random_slope;
@@ -613,16 +615,17 @@ println(select(effect_grid, :group, :condition_centered,
                :rt => ByRow(x -> round(x, digits = 2)) => :predicted_rt))
 
 effect_figure = Figure(size = (640, 400))
-effect_axis = Axis(effect_figure[1, 1], xlabel = "condition (centered)",
+effect_axis = Axis(effect_figure[1, 1], xticks = ([-0.5, 0.5], ["A", "B"]),
+          title = "Predicted RT with 95% confidence intervals",
                    ylabel = "fixed-effect prediction (ms)")
 for (g, label, color) in [(0, "group 0", :steelblue),
                           (1, "group 1", :darkorange)]
     d = filter(:group => ==(g), effect_grid)
-    band!(effect_axis, d.condition_centered, d.lower, d.upper;
-          color = (color, 0.18))
-    lines!(effect_axis, d.condition_centered, d.rt; color, label)
-    scatter!(effect_axis, d.condition_centered, d.rt; color)
+    x = d.condition_centered .+ (g == 0 ? -0.05 : 0.05)
+    rangebars!(effect_axis, x, d.lower, d.upper; color, whiskerwidth = 12)
+    scatter!(effect_axis, x, d.rt; color, label)
 end
+xlims!(effect_axis, -0.85, 0.85)
 axislegend(effect_axis; position = :lt)
 
 @testset "sjPlot相当の表と効果予測を組み合わせる" begin
@@ -637,6 +640,10 @@ axislegend(effect_axis; position = :lt)
     @test all((effect_grid.lower .< effect_grid.rt) .&
               (effect_grid.rt .< effect_grid.upper))
     @test round.(effect_grid.rt, digits = 2) == [451.47, 487.25, 498.69, 561.56]
+    width = quantile(Normal(), 0.975) .* effect_grid.err
+    @test effect_grid.upper ≈ effect_grid.rt + width
+    @test effect_grid.lower ≈ effect_grid.rt - width
+    @test round.([effect_grid.lower[1], effect_grid.upper[1]], digits = 2) == [417.44, 485.50]
     @test nrow(em_grid) == 4
     @test nrow(pair_grid) == 6
     mktempdir() do dir

@@ -177,7 +177,7 @@ function ResetButton({ onReset }) {
       onClick={onReset}
       onBlur={() => setArm(false)}
     >
-      本当にリセットする(進みぐあいが消えます)
+      進みぐあいと研究実習の入力を消してリセットする
     </button>
   ) : (
     <button className={hit + " text-xs underline"} style={{ color: C.faint }} onClick={() => setArm(true)}>

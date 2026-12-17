@@ -4,6 +4,10 @@ export default {
   id: "strings",
   title: "文字列",
   tag: "つなげる・埋めこむ",
+  reflection: {
+    question: "参加者番号 `id = \"P03\"` を使って「参加者 P03」と表示するには？",
+    answer: "`println(\"参加者 $id\")` と書きます。`$id` の部分に変数の中身が入り、余分な引用符は表示されません。",
+  },
   pages: [
     {
       t: "文字列のきほん",

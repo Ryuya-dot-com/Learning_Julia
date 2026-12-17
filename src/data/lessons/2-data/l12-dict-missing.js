@@ -4,6 +4,10 @@ export default {
   id: "dict-missing",
   title: "辞書と欠損値",
   tag: "対応表と「値がない」の扱い",
+  reflection: {
+    question: "`[500, missing, 700]` で記録のある試行だけを平均するとき、分母はいくつですか？",
+    answer: "分母は2です。`using Statistics` のあとに `mean(skipmissing([500, missing, 700]))` と書くと600になります。欠けた1件を0として足すと分母も変わります。",
+  },
   pages: [
     {
       t: "実データにつきものの2つの道具",
@@ -99,6 +103,18 @@ println(d["b"])`,
       why: "`skipmissing(x)` が欠損を飛ばした中身を渡してくれるので、`mean` が計算できます。",
       hint: "skip(飛ばす)+ missing(欠損)をつなげた名前です。",
       placeholder: "関数名",
+    },
+    {
+      k: "fill",
+      q: "未記録の1件が、0ミリ秒の試行として平均に入っています。記録のある2件だけで平均を計算するよう、mean の中を直してください。",
+      code: `using Statistics
+rt = [480, missing, 540]
+println(mean(〔?〕))`,
+      initial: "coalesce.(rt, 0)", show: "skipmissing(rt)", accept: ["skipmissing(rt)"],
+      before: "340.0", after: "510.0",
+      placeholder: "欠損を飛ばして値を渡す式",
+      hint: "`coalesce` はここで欠損を0に置き換えています。Rの `na.rm = TRUE` にあたる操作を使います。",
+      why: "`skipmissing(rt)` を渡すと分母が3から2に変わり、合計1020を2で割ります。記録された0が含まれる場合は、0も1件として残ります。",
     },
   ],
 };

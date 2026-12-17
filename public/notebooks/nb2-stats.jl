@@ -36,13 +36,17 @@ end
 md"""
 # NB2: 経験分布から確率分布への演習ノート
 
+**最初に試すこと**　反応時間の短い順に並べると、真ん中の値はどのあたりでしょうか。課題1で `q1` に3つの四分位数を入れ、2番目の値が中央値になることを確かめます。課題3までで、同じ表を数値と図の両方から読めます。
+
 **はじめてのJulia — STEP 2（「記述統計の深掘り」から「確率変数と確率分布」まで）の実践編**です。
 
 `# TODO` のセルを書きかえて、下の判定セルが ✅ になったらクリアです。セルを書きかえると、関係するセルが自動で再計算されます。
 
-データは「グループ集計と結合」以来おなじみの反応時間データ(12試行×4列)。**CSVがこのノートと同じフォルダにあればそれを読み、なければサイトから自動ダウンロードします**。NB1とは独立して再実行できる教材fixtureですが、実際の研究ではNB1で列挙・schema・主キー・入力元を監査して書き出した成果物を、明示したpathから読みます。入力監査を省略してよいという意味ではありません。
+NB1を実行していなくても始められます。3人が4回ずつ答えた反応時間データ（12行4列）を使います。**このノートと同じフォルダに `rt_data.csv` があれば読み込み、なければサイトからダウンロードします。**
 
-手元の経験分布を確認し、`Normal(...)`で理論分布を操作した後、「分布のカタログ」から「分布の推定と予測診断」へ進みます。最後は「観測境界・依存・混合分布」へ接続し、truncation／censoring、共分散、既知componentからの生成を区別します。
+自分の研究では、前の分析で保存したファイルの場所を指定して読み込みます。入力元、列名と型、行数、各行を識別する番号に重複がないかを確かめてから集計しましょう。参加者IDは1人につき何行もあるので、試行番号も必要です。
+
+課題4からは、手元の観測値を生み出す仕組みを確率分布で表します。測定できる範囲に限りがあるときや、異なる集団が混ざっているときに、分布がどう変わるかも考えます。
 
 !!! tip "Pluto の約束ごと"
     Pluto では1つのセルに書ける式は1つです。複数行の処理を1セルに書きたいときは `begin ... end` で囲みます。
@@ -170,7 +174,7 @@ end
 
 # ╔═╡ c0ffee21-0000-11f1-9a01-000000000021
 md"""
-## 課題6: 確率をlog空間と裾APIで安定に計算する（「確率変数と確率分布」）
+## 課題6: とても小さい確率を対数や上側確率の関数で求める（「確率変数と確率分布」）
 
 数学的には同じでも、`log(0.01^200)` は途中の累乗が0へunderflowします。また、標準正規分布の10より右の確率を `1 - cdf(...)` で求めると、cdfが先に1へ丸められます。
 
@@ -219,11 +223,11 @@ end
 
 # ╔═╡ c0ffee25-0000-11f1-9a01-000000000025
 md"""
-## 課題7: 観測dataへLogNormal分布を当てはめる（「分布の推定と予測診断」）
+## 課題7: 観測データへLogNormal分布を当てはめる（「分布の推定と予測診断」）
 
-反応時間は正の連続値で、この小さなdataでは右裾を持つ候補として`LogNormal`を使います。`fit_mle`で`df.rt`へ当てはめた分布を`fitted_rt`へ入れましょう。
+反応時間は正の連続値で、この小さな標本では右裾を持つ候補として`LogNormal`を使います。`fit_mle`で`df.rt`へ当てはめた分布を`fitted_rt`へ入れましょう。
 
-`fit_mle(分布型, data)`の順です。返り値はparameterの点推定を持つ分布オブジェクトで、区間推定やmodel適合の証明ではありません。
+`fit_mle(分布型, data)`の順です。返り値は推定した値を使って作った分布です。次の課題で、この分布が実際の値の散らばりを再現できるか調べます。
 """
 
 # ╔═╡ c0ffee26-0000-11f1-9a01-000000000026
@@ -236,18 +240,18 @@ elseif fitted_rt isa LogNormal &&
        collect(params(fitted_rt)) ≈ collect(params(fit_mle(LogNormal, df.rt))) &&
        all(x -> insupport(fitted_rt, x), df.rt) &&
        all(isfinite, (mean(fitted_rt), std(fitted_rt), quantile(fitted_rt, 0.95)))
-    md"✅ **正解!** 正の観測値をsupport内に持ち、有限な理論量を返すfit済みLogNormal分布を作れました。"
+    md"✅ **正解!** 全観測値が分布の取りうる範囲に収まり、平均・標準偏差・95%点も有限です。"
 else
     md"🤔 `LogNormal(...)`を手で決めるのではなく、`fit_mle(LogNormal, df.rt)`の返り値をそのまま入れます。"
 end
 
 # ╔═╡ c0ffee28-0000-11f1-9a01-000000000028
 md"""
-## 課題8: 同じ標本サイズのreplicate dataを2000回作る
+## 課題8: 同じ件数の模擬データを2000回作る
 
-`Xoshiro(2027)`、fit済み分布`fitted_rt`、観測数`nrow(df)`を使い、各列が1つのreplicate datasetになる`nrow(df) × 2000`行列を作りましょう。
+`Xoshiro(2027)`、当てはめた分布`fitted_rt`、観測数`nrow(df)`を使い、各列が1つの模擬データになる`nrow(df) × 2000`行列を作りましょう。
 
-構文は`rand(rng, 分布, 行数, 列数)`です。特定の乱数値ではなく、size・support・有限性を判定します。
+構文は`rand(rng, 分布, 行数, 列数)`です。判定セルは、行数と列数が合い、すべての値が正で有限かを確認します。
 """
 
 # ╔═╡ c0ffee29-0000-11f1-9a01-000000000029
@@ -257,21 +261,21 @@ rt_replicates = missing # TODO: rand(Xoshiro(2027), fitted_rt, nrow(df), 2000)
 if rt_replicates === missing
     md"⏳ `rand(Xoshiro(2027), fitted_rt, nrow(df), 2000)`で行列を作ります。"
 elseif fitted_rt === missing
-    md"⏳ 先に課題7でfit済み分布を用意してください。"
+    md"⏳ 先に課題7で当てはめた分布を用意してください。"
 elseif valid_replicates_nb2(rt_replicates, nrow(df)) &&
        fitted_rt isa LogNormal && all(isfinite, params(fitted_rt)) &&
        all(x -> insupport(fitted_rt, x), rt_replicates) &&
        abs(mean(rt_replicates) - mean(fitted_rt)) < 10
-    md"✅ **正解!** 観測と同じ$(nrow(df))行を持つreplicate datasetを2000本生成できました。"
+    md"✅ **正解!** 観測と同じ$(nrow(df))行を持つ模擬データを2000本生成できました。"
 else
-    md"🤔 `nrow(df) × 2000`の行列ですか? RNG、fit済み分布、2つの次元の順を確認しましょう。"
+    md"🤔 `nrow(df) × 2000`の行列ですか? RNG、当てはめた分布、2つの次元の順を確認しましょう。"
 end
 
 # ╔═╡ c0ffee31-0000-11f1-9a01-000000000031
 md"""
 ## 課題9: q95と最大値を予測区間へ戻す
 
-各replicate列の95%点と最大値を計算し、それぞれの2.5%点・97.5%点を予測区間にします。次の4要素を持つNamedTupleを`predictive_check`へ入れましょう。
+模擬データの各列の95%点と最大値を計算し、それぞれの2.5%点・97.5%点を予測区間にします。次の4要素を持つNamedTupleを`predictive_check`へ入れましょう。
 
 ```julia
 replicate_q95 = [quantile(column, 0.95) for column in eachcol(rt_replicates)]
@@ -293,7 +297,7 @@ predictive_check = missing # TODO: 上のNamedTupleを作る
 if predictive_check === missing
     md"⏳ 各列のq95・最大値を配列にしてから、`quantile(..., [0.025, 0.975])`で予測区間を作ります。"
 elseif rt_replicates === missing
-    md"⏳ 先に課題8のreplicate行列を用意してください。"
+    md"⏳ 先に課題8の模擬データの行列を用意してください。"
 elseif !valid_replicates_nb2(rt_replicates, nrow(df))
     md"🤔 課題8の行列は12×2000の、正の有限な数値ですか? その値を確認してから区間を比較します。"
 elseif predictive_check isa NamedTuple &&
@@ -313,14 +317,14 @@ elseif predictive_check isa NamedTuple &&
     max_inside = predictive_check.predicted_max[1] <= predictive_check.observed_max <= predictive_check.predicted_max[2]
     md"✅ **正解!** q95が予測区間内: **$(q95_inside)**、最大値が予測区間内: **$(max_inside)**。内外だけでなく、ずれの方向と大きさを読みます。"
 else
-    md"🤔 4つの名前、観測dataの要約、replicate要約の中央95%区間を確認しましょう。"
+    md"🤔 4つの名前、観測データの要約、模擬データから求めた要約値の中央95%区間を確認しましょう。"
 end
 
 # ╔═╡ c0ffee34-0000-11f1-9a01-000000000034
 md"""
 ## 課題10: truncationとcensoringを別の観測分布にする（「観測境界・依存・混合分布」）
 
-latentな反応時間を`Normal(500, 80)`、観測下限を400とします。下限未満が標本へ入らない分布と、下限未満が400として記録される分布を次のNamedTupleにしましょう。
+観測する前の反応時間を`Normal(500, 80)`、観測下限を400とします。下限未満が標本へ入らない分布と、下限未満が400として記録される分布を次のNamedTupleにしましょう。
 
 ```julia
 (

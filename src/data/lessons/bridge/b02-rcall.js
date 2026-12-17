@@ -4,6 +4,10 @@ export default {
   id: "julia-to-r",
   title: "RCallでJuliaからRを呼ぶ",
   tag: "値を明示して渡し、Rの結果をJuliaへ戻す",
+  reflection: {
+    question: "Juliaで計算した配列をRに渡すとき、値を文字列にしてRの命令に埋め込む必要がありますか？",
+    answer: "`@rput` で変数の値をR側に渡せます。まず小さな配列で長さと中身を確かめ、集計した値を `rcopy` でJuliaに戻して比べます。",
+  },
   pages: [
     {
       t: "RCallを使う場面を限定する",

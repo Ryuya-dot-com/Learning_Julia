@@ -14,20 +14,22 @@ end
 md"""
 # NB6: R・Stan連携の演習ノート
 
-Julia、R、Stanを一つの解析で使うときの**受け渡し境界**を作ります。外部ソフトがなくても、CSV、実行command、Stan model、実行記録の課題には取り組めます。Rscriptが見つかる環境では、小さな集計をRへ渡してJuliaへ読み戻せます。
+**最初に試すこと**　Juliaで保存した表を読み直すと、列名と行数は保たれるでしょうか。課題1で `exchange_path` に保存先を入れ、見出しの下の4行3列が読み戻せるか確かめます。ここまではRやStanがなくても試せます。
 
-先にWeb教材の「R・Stanへ渡すデータの契約」から順に読むことを勧めます。StanのcompileとsamplingにはCmdStanとC++ toolchainが必要なため、このノートの必須課題にはしません。
+課題2では、Rをターミナルから実行するコマンドを組み立てます。課題3では、`Rscript` が使えれば、Rで条件別に平均を求め、結果をJuliaに戻します。Rがない場合は、そのことを記録して先へ進めます。
 
-`# TODO` のセルを書きかえ、下の判定セルを確認してください。外部programへ渡すのは、このノートが一時directoryに作る固定fixtureだけです。
+課題4と5では、Stanに渡すデータと計算の設定を記録します。Stanの実行は任意です。詳しくはWeb教材の「R・Stanへ渡すデータの契約」を参照してください。
+
+`# TODO` のセルを書きかえ、下の判定セルを確認してください。Rにはこのノートが一時フォルダに作る練習データだけを渡します。
 """
 
 # ╔═╡ 6b1d0103-0000-11f1-9a01-000000000003
 md"""
 ## 課題1: CSVを別の読込処理へ渡す
 
-列名を含む小さな表 `bridge_table` を、`bridge_dir` 内の `trials.csv` へ書き出します。`writedlm(path, table, ',')` を使い、作成したpathを `exchange_path` に入れましょう。
+列名を含む小さな表 `bridge_table` を、`bridge_dir` 内の `trials.csv` へ書き出します。`writedlm(path, table, ',')` を使い、保存先のパスを `exchange_path` に入れましょう。
 
-判定セルは `readdlm` で読み戻し、3列・4行と列名を確認します。実際の研究ではCSV.jlで型を指定し、schema、主key、欠損、水準も検査してください。
+判定セルは `readdlm` で読み戻し、3列・4行と列名を確認します。実際の研究ではCSV.jlで型を指定し、列の構成、行を識別する列の重複、欠損、カテゴリの順序も検査してください。
 """
 
 # ╔═╡ 6b1d0104-0000-11f1-9a01-000000000004
@@ -47,7 +49,7 @@ exchange_path = missing # TODO: (path = joinpath(bridge_dir, "trials.csv"); writ
 
 # ╔═╡ 6b1d0106-0000-11f1-9a01-000000000006
 if exchange_path === missing
-    md"⏳ `bridge_dir` 内へ `bridge_table` をカンマ区切りで書き、pathを返します。"
+    md"⏳ `bridge_dir` 内へ `bridge_table` をカンマ区切りで書き、パスを返します。"
 elseif exchange_path isa AbstractString
     let restored_csv = try
             let csv_text = isfile(exchange_path) ? read(exchange_path, String) : ""
@@ -69,16 +71,16 @@ elseif exchange_path isa AbstractString
         end
     end
 else
-    md"🤔 `exchange_path`には、実際に作成したCSVのpathを入れます。"
+    md"🤔 `exchange_path`には、実際に作成したCSVのパスを入れます。"
 end
 
 # ╔═╡ 6b1d0107-0000-11f1-9a01-000000000007
 md"""
-## 課題2: Rscriptの実行commandを組み立てる
+## 課題2: Rscriptの実行コマンドを組み立てる
 
-次のセルは、入力CSVをRで読み、条件別平均を `r-summary.csv` へ書くscriptを用意します。解析本体ではscriptをrepositoryに保存しますが、ここでは一時fileだけを使います。
+次のセルは、入力CSVをRで読み、条件別平均を `r-summary.csv` へ書き出すスクリプトを一時ファイルに保存します。
 
-`Cmd([r_executable, "--vanilla", r_script_path, exchange_path, r_output_path])` を `r_runner` に入れましょう。`--vanilla` は、利用者ごとの保存workspaceやstartup fileへ依存しないための指定です。まだ実行はしません。
+`Cmd([r_executable, "--vanilla", r_script_path, exchange_path, r_output_path])` を `r_runner` に入れましょう。`--vanilla` は、前回の作業内容や利用者ごとの起動設定を読み込まないための指定です。まだ実行はしません。
 """
 
 # ╔═╡ 6b1d0108-0000-11f1-9a01-000000000008
@@ -104,14 +106,14 @@ r_runner = missing # TODO: Cmd([r_executable, "--vanilla", r_script_path, exchan
 
 # ╔═╡ 6b1d0110-0000-11f1-9a01-000000000010
 if r_runner === missing
-    md"⏳ 実行file、`--vanilla`、R script、入力、出力の順に持つ `Cmd` を作ります。"
+    md"⏳ 実行ファイル、`--vanilla`、Rスクリプト、入力、出力の順に持つ `Cmd` を作ります。"
 elseif r_runner isa Cmd && length(r_runner.exec) == 5 &&
        basename(r_runner.exec[1]) in ("Rscript", "Rscript.exe") &&
        r_runner.exec[2] == "--vanilla" &&
        isequal(r_runner.exec[3:5], [r_script_path, exchange_path, r_output_path])
-    md"✅ **正解!** 実行するR scriptと入出力pathが明示されたcommandです。"
+    md"✅ **正解!** 実行するRスクリプトと入出力のパスを指定したコマンドです。"
 else
-    md"🤔 `Cmd([実行file, \"--vanilla\", R script, 入力CSV, 出力CSV])` の順序を確認してください。"
+    md"🤔 `Cmd([実行ファイル, \"--vanilla\", Rスクリプト, 入力CSV, 出力CSV])` の順序を確認してください。"
 end
 
 # ╔═╡ 6b1d0111-0000-11f1-9a01-000000000011
@@ -136,7 +138,7 @@ r_result = missing # TODO: if isnothing(Sys.which("Rscript")); :unavailable; els
 if r_result === missing
     md"⏳ Rscriptの有無を確認し、`:unavailable`または読戻した要約を返します。"
 elseif r_result === :unavailable && isnothing(Sys.which("Rscript"))
-    md"✅ **環境確認完了。** Rscriptは見つかりません。課題4へ進めます。実行するときはRを導入し、新しいJulia sessionで再確認してください。"
+    md"✅ **環境確認完了。** Rscriptは見つかりません。課題4へ進めます。実行するときはRを導入し、Juliaを起動し直して再確認してください。"
 elseif r_result isa NamedTuple &&
        all(k -> hasproperty(r_result, k), (:rows, :header, :values)) &&
        r_result.rows isa Integer && !(r_result.rows isa Bool) && r_result.rows == 2 &&
@@ -153,13 +155,13 @@ end
 md"""
 ## 課題4: Stanの入力契約を作る
 
-`stan_model` のdata blockに合わせて、`model`、`data`、`seed`、`chains`を持つNamedTuple `stan_run` を作ります。
+`stan_model` のデータ宣言（`data` ブロック）に合わせて、`model`、`data`、`seed`、`chains`を持つNamedTuple `stan_run` を作ります。
 
 - `data` は `Dict("N" => length(stan_y), "y" => stan_y)`
 - `seed` は `20260904`
 - `chains` は `4`
 
-ここではcompileしません。CmdStanのある環境では、この契約をStanSampleの `SampleModel` と `stan_sample` へ渡します。
+ここではコンパイルしません。CmdStanのある環境では、この契約をStanSampleの `SampleModel` と `stan_sample` へ渡します。
 """
 
 # ╔═╡ 6b1d0115-0000-11f1-9a01-000000000015
@@ -200,18 +202,18 @@ elseif stan_run isa NamedTuple && hasproperty(stan_run, :model) &&
        isequal(stan_run.data["y"], stan_y) &&
        stan_run.seed isa Integer && !(stan_run.seed isa Bool) && stan_run.seed == 20260904 &&
        stan_run.chains isa Integer && !(stan_run.chains isa Bool) && stan_run.chains == 4
-    md"✅ **正解!** Stanのmodel、入力data、seed、chain数を一つの実行契約にできました。"
+    md"✅ **正解!** Stanのモデル、入力データ、乱数の種、チェーン数をひとまとめにできました。"
 else
-    md"🤔 data blockと同じ名前 `N`・`y`を使い、seedと4 chainsを明示してください。"
+    md"🤔 データ宣言と同じ名前 `N`・`y`を使い、乱数の種を指定し、チェーン数を4に設定してください。"
 end
 
 # ╔═╡ 6b1d0118-0000-11f1-9a01-000000000018
 md"""
-## 課題5: 入力とmodelのhashを実行記録へ入れる
+## 課題5: 入力とモデルのハッシュ値を実行記録へ入れる
 
-入力CSVのbyte列と `stan_model` のSHA-256を計算し、`input_sha256`、`model_sha256`、`julia_version`、`rscript`を持つNamedTuple `bridge_manifest` を作ります。判定セルは入力・modelからhashを計算し直し、実行環境の記録も照合します。
+入力CSVのバイト列と `stan_model` のSHA-256を計算し、`input_sha256`、`model_sha256`、`julia_version`、`rscript`を持つNamedTuple `bridge_manifest` を作ります。判定セルは入力とモデルからハッシュ値を計算し直し、実行環境の記録も照合します。
 
-Rscriptがなければ、`rscript`には`"not found"`を入れます。hashは内容の妥当性を証明するものではなく、再実行時に同じ入力・modelか照合する識別子です。外部ファイルを書き換えたときは、この判定セルも再実行してください。
+Rscriptがなければ、`rscript`には`"not found"`を入れます。ハッシュ値は、入力とモデルの内容が前回と同じかを照合するための値です。内容が正しいかは別に確かめます。外部ファイルを書き換えたときは、この判定セルも再実行してください。
 """
 
 # ╔═╡ 6b1d0119-0000-11f1-9a01-000000000019
@@ -219,7 +221,7 @@ bridge_manifest = missing # TODO: (input_sha256 = bytes2hex(sha256(read(exchange
 
 # ╔═╡ 6b1d0120-0000-11f1-9a01-000000000020
 if bridge_manifest === missing
-    md"⏳ `bytes2hex(sha256(...))`で入力とmodelのhashを作り、版・実行fileとまとめます。"
+    md"⏳ `bytes2hex(sha256(...))`で入力とモデルのハッシュ値を作り、版・実行ファイルとまとめます。"
 elseif exchange_path === missing
     md"⏳ 先に課題1の入力CSVを作成してください。"
 elseif bridge_manifest isa NamedTuple &&
@@ -236,13 +238,13 @@ elseif bridge_manifest isa NamedTuple &&
             nothing
         end
         if isequal(bridge_manifest.input_sha256, input_hash)
-            md"✅ **正解!** 入力・modelのhashと実行環境の記録が一致しました。"
+            md"✅ **正解!** 入力とモデルのハッシュ値と実行環境の記録が一致しました。"
         else
             md"🤔 入力CSVを読めるか、記録した後に内容が変わっていないかを確認してください。"
         end
     end
 else
-    md"🤔 二つのhashを元の内容から計算し、Julia版とRscriptの場所も現在の環境に合わせてください。64文字にするだけでは一致しません。"
+    md"🤔 二つのハッシュ値を元の内容から計算し、Julia版とRscriptの場所も現在の環境に合わせてください。64文字にするだけでは一致しません。"
 end
 
 # ╔═╡ 6b1d0121-0000-11f1-9a01-000000000021
@@ -281,20 +283,20 @@ success(rc) || error("Stan sampling failed")
 draws = read_samples(sm, :dataframe)
 ```
 
-実行後は成功状態だけでなく、R̂、bulk／tail ESS、MCSE、divergence、treedepth、事後予測を確認し、chain別の生draws CSVも保存します。
+実行後は、各チェーンの推定がそろっているか（R̂）、有効サンプルサイズ（bulk／tail ESS）、モンテカルロ標準誤差（MCSE）、発散、木の深さを確認します。事後予測を観測値と比べ、チェーンごとの出力CSVも保存します。
 """
 
 # ╔═╡ 6b1d0122-0000-11f1-9a01-000000000022
 md"""
 ## おつかれさまでした
 
-5課題を通して、外部engineを使う前後の境界を作りました。
+別の言語に処理を渡すときの5つの手順を振り返りましょう。
 
-1. schemaを決めたCSVを作り、別の処理で読み戻す
-2. Rscript、入力、出力を明示したcommandを作る
-3. 外部環境の有無を状態として扱う
-4. Stanのmodel・data・seed・chain数を一組にする
-5. 入力とmodelのhash、実行環境を記録する
+1. 列名と型を決めたCSVを作り、別の処理で読み戻す
+2. Rscriptと入出力のファイル名を指定したコマンドを作る
+3. Rを実行できたかどうかを記録する
+4. Stanのモデル、データ、乱数の種、チェーン数を一組にする
+5. 入力とモデルのハッシュ値、実行環境を記録する
 
 研究へ移すときは、RCall・JuliaCall・StanSampleのどれか必要な方向だけを選びます。同じ処理を三つの言語へ重複させる必要はありません。
 """

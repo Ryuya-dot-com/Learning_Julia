@@ -4,6 +4,10 @@ export default {
   id: "hierarchical-ordinal-choice",
   title: "階層順序モデルと離散選択・IIA",
   tag: "MixedModels非対応の順序GLMMと相関選択を求積・HMCで解く",
+  reflection: {
+    question: "移動手段が車と赤いバスだけのときに、同じ路線の青いバスを増やしました。どの仮定が気になりますか？",
+    answer: "無関係な選択肢からの独立性（IIA）です。色だけ違うバスが加わっても、車と赤いバスの選択確率の比が変わらないとみなしてよいかを考えます。",
+  },
   pages: [
     {
       t: "反復Likertデータで参加者ランダム効果を無視すると何が壊れるか",

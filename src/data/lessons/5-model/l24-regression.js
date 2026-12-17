@@ -4,6 +4,10 @@ export default {
   id: "linear-model-unification",
   title: "t検定・ANOVA・回帰を一つのモデルで見る",
   tag: "検定名ではなく、係数と誤差構造で統一する",
+  reflection: {
+    question: "統制群が平均500、介入群が平均520です。統制を0、介入を1にした回帰式の切片と傾きは？",
+    answer: "切片は0群の平均500、傾きは1群の平均から0群の平均を引いた20です。0と1を逆に割り当てると切片は520、傾きは−20です。",
+  },
   pages: [
     {
       t: "検定名が違っても、中心にある式は同じ",
@@ -20,7 +24,9 @@ export default {
     },
     {
       t: "独立2群の平均差は0/1回帰の係数",
+      rNote: "Rの `lm(y ~ group, data = df)` にあたるのがJuliaの `lm(@formula(y ~ group), df)` です。`@formula` は列の関係をモデルの式として読むための印です。どちらも `coef(model)` の先頭が切片、次が0群から1群への平均の変化です。",
       b: [
+        "初めての方は `pkg>` で `add Distributions DataFrames GLM HypothesisTests` を実行し、`julia>` に戻ります。`GLM` は回帰モデルを当てはめるパッケージです。",
         "統制群を0、介入群を1と符号化して `y ~ group` を当てはめます。切片は0群の平均、group係数は1群−0群の平均差になります。符号化を反転すれば差の符号も反転します。",
         "この同値性は、別々の参加者からなる独立2群を想定します。ここではt検定との厳密な対応を見るため、通常の最小二乗法と同じ等分散を仮定する `EqualVarianceTTest` を使います。実務で分散が等しい根拠が乏しい場合、Welch検定を単に同値性のためだけに等分散検定へ戻しません。",
       ],
@@ -118,6 +124,7 @@ println(round(eta2, digits = 3))`,
     },
     {
       t: "within-subjectは差得点モデル、betweenとは誤差が違う",
+      rNote: "Rの `t.test(after, before, paired = TRUE)` と同じ向きの比較です。Juliaでは `after .- before` を作ってから `OneSampleTTest(difference)` に渡します。対応する人が同じ位置に並んでいることを先に確かめます。",
       b: [
         "同じ30人をbefore／afterで測ると、2列は参加者固有の速さを共有します。2条件だけなら、各参加者の `after - before` を1個作り、その平均が0かを調べる対応ありt検定は、差得点に切片だけを置く回帰 `difference ~ 1` と同じです。",
         "長形式にして通常の `y ~ condition` を当て、60行を別々の人として扱うと、平均差は同じでもSEが変わります。SEが必ず小さくなる／大きくなるという単純な方向ではなく、参加者内共分散を無視した誤差モデルが問いと合っていないことが問題です。3条件以上や試行レベルでは混合モデルへ進みます。",
@@ -224,6 +231,21 @@ println(round(r2(model_x), digits = 3))`,
         },
       ],
       hint: "同値性が成立する条件、観測の依存性、正規性の対象を確認してください。",
+    },
+    {
+      k: "fill",
+      q: "統制群を0、介入群を1として回帰しました。介入群と統制群の平均差を報告するのに、統制群の平均が出ています。係数を取り出す番号を直してください。",
+      code: `using DataFrames, GLM
+df = DataFrame(group = [0, 0, 1, 1],
+               rt = [490, 510, 510, 530])
+model = lm(@formula(rt ~ group), df)
+gap_ms = coef(model)[〔?〕]
+println(round(gap_ms, digits = 1))`,
+      initial: "1", show: "2", accept: ["2"],
+      before: "500.0", after: "20.0",
+      placeholder: "平均差を表す係数の番号",
+      hint: "この式は切片と group の傾きの2つを推定します。係数が並ぶ順番を確認しましょう。",
+      why: "この式の1番目は切片、2番目は傾きです。手計算でも介入群の平均520から統制群の平均500を引くと20になります。説明変数を増やしたときは係数名と順番を確認します。",
     },
   ],
 };

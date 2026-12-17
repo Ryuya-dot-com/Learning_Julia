@@ -240,7 +240,11 @@ html.js .reveal.in{opacity:1; transform:none}
       <a href="./#course/r-first"><strong>Rを使ったことがある</strong>Rの書き方と比べながら集計する →</a>
       <a href="./#lesson/local-environment"><strong>自分のPCで試したい</strong>Juliaを入れて最初の計算をする →</a>
     </nav>
-    <p class="meta"><span>基礎編〜測定・依存構造・研究計画編 全37レッスン公開中</span><span class="sep">/</span><span>中級編8本・上級編8本・R・Stan・Python連携5本・補講12本も公開中</span><span class="sep">/</span><span>対象:プログラミング未経験〜</span></p>
+    <p><a href="./#lesson/julia-introduction/3">JuliaとRの実行画面</a>で、最初の計算をどこに入力し、どの行を読めばよいか確認できます。Rの画面は「Rの書き方と比べる」にあります。</p>
+    <p><a href="./#study/rt">反応時間の研究実習</a>では、予想と分析方法を決め、3人分の記録を集計して報告を書きます。ブラウザだけで取り組めます。</p>
+    <p><a href="./#study/report">JuliaとQuartoでHTMLレポートを作る</a>実習では、同じデータを使います。<a href="./templates/rt-report.html">完成例</a>を読み、<a href="./templates/rt-report.zip" download>実習ファイル一式（ZIP）</a>で誤答を含めたときの本文・表・図の変化を確かめましょう。</p>
+    <p>集計ができた方は、<a href="./#course/r-stats">Rから進むJuliaの統計解析</a>へ。表の整形と可視化から始めて、検定、相関、回帰をRの書き方と比べながら学べます。</p>
+    <p class="meta"><span>基礎編〜測定・依存構造・研究計画編 全37レッスン公開中</span><span class="sep">/</span><span>中級編8本・上級編8本・R・Stan・Python連携5本・補講29本も公開中</span><span class="sep">/</span><span>対象:プログラミング未経験〜</span></p>
   </header>
 
   <div class="route">
@@ -265,6 +269,7 @@ html.js .reveal.in{opacity:1; transform:none}
           <li><b>08</b>関数</li>
           <li><b>09</b>データ解析に挑戦</li>
         </ol>
+        <p class="ptag">関数の書き方を覚えたら、<a href="./#lesson/multiple-dispatch">数と配列で処理が変わる仕組み</a>を試しましょう。</p>
       </div>
     </section>
 
@@ -275,6 +280,7 @@ html.js .reveal.in{opacity:1; transform:none}
         <span class="pstep">STEP 0 / 環境構築・公開中</span>
         <h2>レッスン 10 <span class="psub">Juliaを手元に</span></h2>
         <p class="ptag">手元でコードを動かすには、ここでJuliaをインストールします。すでに使える方は「REPLで最初の一歩」からどうぞ。</p>
+        <p class="ptag"><a href="./#lesson/jit-first-run">最初の計算だけ遅いのはなぜ？</a> 同じ平均を2回求め、JITコンパイルの時間を読み取ります。</p>
       </div>
       <div class="lessons">
         <article class="lesson">
@@ -298,7 +304,7 @@ html.js .reveal.in{opacity:1; transform:none}
         <article class="lesson">
           <span class="lnum">L11</span>
           <h3>ドット記法(ブロードキャスト)</h3>
-          <p>配列をまるごと一括変換するJulia特有の書き方。RTの単位換算や対数変換の定番です。</p>
+          <p>反応時間の単位をまとめて変換します。<a href="./#lesson/loops-broadcast">forループとドット記法の使い分け</a>では、試行の順序が大切な例も試せます。</p>
           <div class="chips"><code>rt .+ 100</code><code>log.(rt)</code></div>
         </article>
         <article class="lesson">
@@ -316,13 +322,13 @@ html.js .reveal.in{opacity:1; transform:none}
         <article class="lesson">
           <span class="lnum">L14</span>
           <h3>CSV.jl &amp; DataFrames.jl 入門</h3>
-          <p>ファイルの読みこみ、列の選択、行の絞りこみ。データフレームという「表」の基本操作をそろえます(Excel は XLSX.jl)。</p>
+          <p>表を読み込み、列を選んで行を絞ります。集計の前に<a href="./#lesson/array-copy">元の列を残して作業する方法</a>も試せます。</p>
           <div class="chips"><code>CSV.read</code><code>select</code><code>subset</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">L15</span>
           <h3>グループ集計と結合</h3>
-          <p>12試行を一致・不一致の2条件に分けて平均を求めます。参加者の年齢を別の表から結合し、行数と欠損も確認します。</p>
+          <p>12試行を一致・不一致の2条件に分けて平均を求めます。参加者の年齢を別の表から結合し、行数と欠損も確認します。さらに、正解試行をまとめて求めた平均の差と、3人それぞれの差を平均した結果を比べます。</p>
           <div class="chips"><code>groupby</code><code>combine</code><code>leftjoin</code></div>
         </article>
         <article class="lesson">
@@ -546,7 +552,7 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
         <article class="lesson">
           <span class="lnum">中1 / 高速化</span>
           <h3>型安定性とメモリ割当(公開中)</h3>
-          <p>@code_warntypeで推論崩れを特定し、@views・in-place更新・事前確保で不要な配列コピーを消します。抽象型と複数ディスパッチで共通手順を整理する設計も扱います。</p>
+          <p><a href="./#lesson/type-stability">返り値の型を予想する入門</a>では、遅れを記録する例で型推論を試せます。中級編ではループの中で型が変わる場合や、不要な配列のコピーを減らす方法を扱います。</p>
           <div class="chips"><code>@code_warntype</code><code>@views</code><code>in-place</code><code>複数ディスパッチ</code></div>
         </article>
         <article class="lesson">
@@ -677,9 +683,9 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
         </article>
         <article class="lesson">
           <span class="lnum">橋3 / R → Julia</span>
-          <h3>JuliaCallでRからJuliaを呼ぶ(公開中)</h3>
-          <p>いつものRスクリプトの中で、計算の一部をJuliaの関数に任せます。両方で結果を比べ、Juliaの起動やデータ変換にかかる時間も測ります。</p>
-          <div class="chips"><code>JuliaCall</code><code>julia_setup</code><code>julia_call</code></div>
+          <h3><a href="./#lesson/r-to-julia">RからJuliaを呼んで結果を受け取る(公開中)</a></h3>
+          <p>Rで反応時間を条件別にまとめ、Juliaで3人分の差を計算します。Rに戻した値を平均して、HTMLレポートの表と見比べましょう。<a href="./templates/r-to-julia.zip" download>実習ファイル一式（ZIP）</a></p>
+          <div class="chips"><code>JuliaConnectoR</code><code>juliaCall</code><code>JuliaCallとの違い</code></div>
         </article>
         <article class="lesson">
           <span class="lnum">橋4 / Julia → Stan</span>
@@ -697,7 +703,7 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
       <div class="plan-gate">
         <h3>Rを使っている方へ</h3>
         <p>Juliaの文法や集計を学ぶだけなら、Rとの接続は不要です。両方を使うときは、まず同じCSVを別々に読み込み、行数、欠損数、IDの先頭のゼロが一致するかを確かめましょう。</p>
-        <p>JuliaからRの関数を呼ぶときはRCall、RのスクリプトからJuliaの関数を呼ぶときはJuliaCallのレッスンへ進んでください。</p>
+        <p>JuliaからRの関数を呼ぶときは<a href="./#lesson/julia-to-r">RCall</a>、RからJuliaの関数を呼ぶときは<a href="./#lesson/r-to-julia">JuliaConnectoRの実習</a>へ進んでください。</p>
       </div>
     </section>
 
@@ -747,7 +753,7 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
         </div>
         <div class="sq">
           <h3>研究を加速するJulia実用ツールと開発習慣(公開中)</h3>
-          <p><code>Revise</code>・<code>@testset</code>・<code>@btime</code>・<code>Quarto</code>・論文表出力・物理単位と誤差伝播で、再起動待ちや転記ミスをなくす日常開発ループを作ります。</p>
+          <p><code>Revise</code>・<code>@testset</code>・<code>@btime</code>・<code>Quarto</code>・論文表出力・物理単位と誤差伝播で、再起動の回数や転記ミスを減らします。</p>
         </div>
         <div class="sq">
           <h3>プロットで見るJuliaの強みと適材適所(公開中)</h3>
@@ -756,6 +762,74 @@ println(round(<span class="num">100</span> * result.mcse, digits = <span class="
         <div class="sq">
           <h3>Juliaらしい設計技法：多重ディスパッチ・ゼロコスト構造体・マクロ(公開中)</h3>
           <p>同じ計算式に、値と誤差を組にした型や微分係数を含む型を渡してみます。引数の型に応じて演算が選ばれる仕組みや、型とメモリの関係を調べます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/jit-first-run">Juliaはなぜ速い？ 初回に時間がかかる理由(公開中)</a></h3>
+          <p>反応時間の平均を2回計算し、Juliaの <code>@time</code> とRの <code>system.time()</code> の表示を読みます。小数と整数の配列で、機械語が再利用される条件も調べます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/array-copy">元データも変わった？ 配列の共有とコピー(公開中)</a></h3>
+          <p>図の中で先頭の値を変更して、どの配列の平均が変わるかを調べます。CSVから取り出した反応時間を、元の列を残して秒に換算します。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/loops-broadcast">Juliaではなぜforループを使っていいの？(公開中)</a></h3>
+          <p>反応時間を秒に直す2通りの書き方を比べます。さらに、500ミリ秒を超えた試行が何回続くか、1試行ずつ追いかけます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/multiple-dispatch">同じ関数で処理が変わる？ 多重ディスパッチ入門(公開中)</a></h3>
+          <p>反応時間と基準を数や配列に切り替え、どのメソッドが選ばれるかを確かめます。エラーが出たら、引数を1組ずつ渡す方法も試します。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/type-stability">0と0.0で何が変わる？ 型安定性とJIT(公開中)</a></h3>
+          <p>反応時間が基準を超えた分だけを記録します。0、0.0、zero(d)を切り替えて、同じ型の入力からどんな型の値が返るかを調べます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/contrast-coding">カテゴリカル変数のコーディングと計画比較(公開中)</a></h3>
+          <p>AとBの反応時間から、条件の符号化で傾きが変わる理由を確かめます。3条件の計画比較も試せます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/centering-scaling">中心化・標準化と参加者内・参加者間の違い(公開中)</a></h3>
+          <p>記録回数の違う2人を例に、全体平均と個人平均を使い分けます。予測用の値も同じ基準で標準化します。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/glmm-predictions">sjPlotから学ぶGLMMの予測プロットと周辺効果(公開中)</a></h3>
+          <p>参加者と項目を選び、条件付きの予測と新しい人・項目での平均を比べます。Juliaで95%信頼区間付きの図を保存できます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/tidyverse-julia">Rのdplyr・tidyrからJuliaの表操作へ(公開中)</a></h3>
+          <p>正解の試行を選び、参加者と条件で集計して横持ちにします。RとJuliaで同じCSVを使い、どの段階で何行になるかを確かめます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/readable-julia">AIが書いた集計コードを読んで直す(公開中)</a></h3>
+          <p>AIの提案を読み、動いても目的に合わない箇所を直します。1行の意味が分かる名前を付け、元の列と換算後の値を確かめます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/interaction-report">交互作用を確率差で読み、結果表にまとめる(公開中)</a></h3>
+          <p>オッズ比が同じでも確率差は違うのはなぜでしょうか。比較の向きと集団の構成を替え、区間付きの表と報告文を確かめます。教科書とチュートリアル論文も紹介します。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/gamm-curves">GAM・GAMMで反応時間の曲線を比べる(公開中)</a></h3>
+          <p>練習が進むと、二つの表示方法の差はどう変わるでしょうか。試行番号を動かし、観測平均、予測、差の区間を比べます。JuliaとRで同じ予測表を使えます。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/eye-samples">視線計測の表を整える(公開中)</a></h3>
+          <p>視線と瞳孔径を別々に点検し、割合の分母を選ぶ実習です。JuliaとRのコードを配布しています。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/reading-times">英文読解の初回注視と読み戻り(公開中)</a></h3>
+          <p>飛ばした語、後で戻った語、測れなかった語を区別する実習です。JuliaとRのコードを配布しています。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/visual-world">視覚世界パラダイムと二項GAMM(公開中)</a></h3>
+          <p>一度でも見たかと、各時点で見る確率を区別する実習です。JuliaとRのコードを配布しています。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/pupil-baseline">瞳孔径のベースライン補正(公開中)</a></h3>
+          <p>直径と変化量を比べ、瞬きが基準値に与える影響を調べる実習です。JuliaとRのコードを配布しています。</p>
+        </div>
+        <div class="sq">
+          <h3><a href="./#lesson/pupil-gamm">瞳孔径のGAMMと試行内の自己相関(公開中)</a></h3>
+          <p>同じ試行の隣接点を選び、時刻ごとの予測差と区間を読む実習です。JuliaとRのコードを配布しています。</p>
         </div>
       </div>
     </section>

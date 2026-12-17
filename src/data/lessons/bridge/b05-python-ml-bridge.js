@@ -4,6 +4,10 @@ export default {
   id: "julia-python-ml-bridge",
   title: "PythonCallでPythonの機械学習資産と分業する",
   tag: "基盤モデルやscikit-learnはPythonに任せ、高速シミュレーション・SciMLと安全につなぐ",
+  reflection: {
+    question: "Pythonで学習したモデルにJuliaから2列の表を渡します。列数さえ同じならよいでしょうか？",
+    answer: "各列の意味と順番、単位、前処理もそろえます。少数の既知の入力で、学習時と同じ予測結果になるか確かめます。",
+  },
   pages: [
     {
       t: "無理に1言語で完結させず、Pythonの学習済み資産とJuliaの計算力を分業する",

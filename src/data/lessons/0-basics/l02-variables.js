@@ -4,6 +4,10 @@ export default {
   id: "variables-calculation",
   title: "変数と計算",
   tag: "データに名前をつけて計算する",
+  reflection: {
+    question: "750ミリ秒を `rt = 750` と記録しました。秒に直すにはどう書きますか？",
+    answer: "`rt / 1000` で0.75秒です。`seconds = rt / 1000` と別の名前をつければ、ミリ秒の値もそのまま使えます。",
+  },
   pages: [
     {
       t: "値に名前をつける",
